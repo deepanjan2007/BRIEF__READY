@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "BriefRecord": {
+      "title": "BriefRecord",
+      "description": "A saved client brief analysis belonging to a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "description": "Short project title for the brief."
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 0,
+          "description": "Optional client or company name."
+        },
+        "originalText": {
+          "type": "string",
+          "maxLength": 10000,
+          "minLength": 10,
+          "description": "Original client request text."
+        },
+        "overrides": {
+          "type": "object",
+          "description": "Map of finding IDs to confirmed follow-up answers (max 20 entries)."
+        },
+        "draftBrief": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Editable draft brief text."
+        },
+        "draftChecklist": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Editable deliverables checklist text."
+        },
+        "draftQuestions": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Editable follow-up questions email."
+        },
+        "score": {
+          "type": "number",
+          "description": "Readiness score percentage (0 to 100)."
+        },
+        "verdict": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "description": "Human-readable readiness verdict."
+        },
+        "confirmedCount": {
+          "type": "number",
+          "description": "Number of confirmed audit items."
+        },
+        "unclearCount": {
+          "type": "number",
+          "description": "Number of unclear audit items."
+        },
+        "missingCount": {
+          "type": "number",
+          "description": "Number of missing audit items."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "sent", "approved"],
+          "description": "Lifecycle state; approved locks the record as signed off."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "clientName",
+        "originalText",
+        "overrides",
+        "draftBrief",
+        "draftChecklist",
+        "draftQuestions",
+        "score",
+        "verdict",
+        "confirmedCount",
+        "unclearCount",
+        "missingCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedBrief": {
+      "title": "SharedBrief",
+      "description": "Read-only public client-facing snapshot linked to a saved brief, containing zero owner PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator who can revoke the link."
+        },
+        "briefId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent brief document ID in /briefs."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "description": "Public brief title."
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 0,
+          "description": "Client name shown on the shared brief."
+        },
+        "originalText": {
+          "type": "string",
+          "maxLength": 10000,
+          "minLength": 10,
+          "description": "Original request snapshot."
+        },
+        "draftBrief": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Shared draft brief."
+        },
+        "draftChecklist": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Shared deliverables checklist."
+        },
+        "draftQuestions": {
+          "type": "string",
+          "maxLength": 15000,
+          "description": "Shared client questions."
+        },
+        "score": {
+          "type": "number",
+          "description": "Readiness score (0 to 100)."
+        },
+        "verdict": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "description": "Readiness verdict."
+        },
+        "confirmedCount": {
+          "type": "number",
+          "description": "Confirmed item count."
+        },
+        "unclearCount": {
+          "type": "number",
+          "description": "Unclear item count."
+        },
+        "missingCount": {
+          "type": "number",
+          "description": "Missing item count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of share link creation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "briefId",
+        "title",
+        "clientName",
+        "originalText",
+        "draftBrief",
+        "draftChecklist",
+        "draftQuestions",
+        "score",
+        "verdict",
+        "confirmedCount",
+        "unclearCount",
+        "missingCount",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/briefs/{briefId}": {
+      "schema": { "$ref": "#/entities/BriefRecord" },
+      "description": "Private saved client briefs owned by individual authenticated users."
+    },
+    "/sharedBriefs/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedBrief" },
+      "description": "Read-only shareable brief snapshots accessible individually by ID, created and revoked only by the owning user."
+    }
+  }
+}

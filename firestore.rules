@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidBrief(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.clientName is string
+        && data.clientName.size() <= 80
+        && data.originalText is string
+        && data.originalText.size() >= 10
+        && data.originalText.size() <= 10000
+        && data.overrides is map
+        && data.overrides.size() <= 20
+        && data.draftBrief is string
+        && data.draftBrief.size() <= 15000
+        && data.draftChecklist is string
+        && data.draftChecklist.size() <= 15000
+        && data.draftQuestions is string
+        && data.draftQuestions.size() <= 15000
+        && data.score is number
+        && data.score >= 0
+        && data.score <= 100
+        && data.verdict is string
+        && data.verdict.size() >= 1
+        && data.verdict.size() <= 60
+        && data.confirmedCount is number
+        && data.confirmedCount >= 0
+        && data.confirmedCount <= 50
+        && data.unclearCount is number
+        && data.unclearCount >= 0
+        && data.unclearCount <= 50
+        && data.missingCount is number
+        && data.missingCount >= 0
+        && data.missingCount <= 50
+        && data.status in ['draft', 'sent', 'approved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedBrief(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.briefId is string
+        && isValidId(data.briefId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.clientName is string
+        && data.clientName.size() <= 80
+        && data.originalText is string
+        && data.originalText.size() >= 10
+        && data.originalText.size() <= 10000
+        && data.draftBrief is string
+        && data.draftBrief.size() <= 15000
+        && data.draftChecklist is string
+        && data.draftChecklist.size() <= 15000
+        && data.draftQuestions is string
+        && data.draftQuestions.size() <= 15000
+        && data.score is number
+        && data.score >= 0
+        && data.score <= 100
+        && data.verdict is string
+        && data.verdict.size() >= 1
+        && data.verdict.size() <= 60
+        && data.confirmedCount is number
+        && data.confirmedCount >= 0
+        && data.confirmedCount <= 50
+        && data.unclearCount is number
+        && data.unclearCount >= 0
+        && data.unclearCount <= 50
+        && data.missingCount is number
+        && data.missingCount >= 0
+        && data.missingCount <= 50
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Private User Briefs ----------
+    match /briefs/{briefId} {
+      allow get: if isSignedIn()
+        && isValidId(briefId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(briefId)
+        && incoming().keys().hasAll([
+          'ownerId', 'title', 'clientName', 'originalText', 'overrides',
+          'draftBrief', 'draftChecklist', 'draftQuestions', 'score', 'verdict',
+          'confirmedCount', 'unclearCount', 'missingCount', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'title', 'clientName', 'originalText', 'overrides',
+          'draftBrief', 'draftChecklist', 'draftQuestions', 'score', 'verdict',
+          'confirmedCount', 'unclearCount', 'missingCount', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidBrief(incoming())
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(briefId)
+        && isValidBrief(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'approved'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit brief content and inline follow-up answers
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'clientName', 'originalText', 'overrides',
+              'draftBrief', 'draftChecklist', 'draftQuestions',
+              'score', 'verdict', 'confirmedCount', 'unclearCount',
+              'missingCount', 'updatedAt'
+            ])
+            && incoming().status == existing().status
+          ) ||
+          // Action 2: Advance brief lifecycle status (draft -> sent -> approved)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && (
+              (existing().status == 'draft' && incoming().status == 'sent') ||
+              (existing().status == 'sent' && incoming().status == 'approved') ||
+              (existing().status == 'draft' && incoming().status == 'approved')
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(briefId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- Public Read-Only Client Share Snapshots ----------
+    match /sharedBriefs/{shareId} {
+      // Public single-document read strictly by unguessable shareId (zero owner PII)
+      allow get: if isValidId(shareId);
+
+      // Only the creator can list their own active share links
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      // Referential integrity: parent brief must exist and belong to caller
+      allow create: if isVerifiedUser()
+        && isValidId(shareId)
+        && incoming().keys().hasAll([
+          'ownerId', 'briefId', 'title', 'clientName', 'originalText',
+          'draftBrief', 'draftChecklist', 'draftQuestions', 'score', 'verdict',
+          'confirmedCount', 'unclearCount', 'missingCount', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'briefId', 'title', 'clientName', 'originalText',
+          'draftBrief', 'draftChecklist', 'draftQuestions', 'score', 'verdict',
+          'confirmedCount', 'unclearCount', 'missingCount', 'createdAt'
+        ])
+        && isValidSharedBrief(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/briefs/$(incoming().briefId))
+        && get(/databases/$(database)/documents/briefs/$(incoming().briefId)).data.ownerId == request.auth.uid;
+
+      // Shared snapshots are immutable
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(shareId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

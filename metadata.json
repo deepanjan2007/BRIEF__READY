@@ -1,0 +1,6 @@
+{
+  "name": "BriefReady",
+  "description": "Turn a vague client request into a brief everyone agrees on. Highlights confirmed, unclear, and missing details with interactive scroll storytelling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

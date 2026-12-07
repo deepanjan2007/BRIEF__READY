@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriefReady – turn a vague client request into a brief you can trust</title>
+<meta name="description" content="Paste a client request. BriefReady marks what is confirmed, unclear or missing, then drafts an editable brief, checklist and client questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top"><span class="logo">B</span>BriefReady</a>
+  <a class="btn sm" href="#app">Review a request</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div>
+      <h1>Turn a vague client request into a brief everyone agrees on.</h1>
+      <p class="lead">Paste what the client sent. BriefReady marks every point as confirmed, unclear or missing, quotes their exact words, and drafts the brief and the questions to send back. Nothing is guessed.</p>
+      <div class="cta">
+        <a class="btn" href="#app">Try it with a sample</a>
+        <span class="muted">Runs in your browser. No sign-up.</span>
+      </div>
+    </div>
+    <figure class="sheet" aria-label="Example of a marked-up client request">
+      <p>Hi! We need a <mark class="u" style="--d:.8s">modern</mark> website for our bakery <mark class="u" style="--d:1.5s">ASAP</mark>. It should be <mark class="u" style="--d:2.2s">clean and simple</mark>, with an <mark class="c" style="--d:2.9s">online ordering</mark> option.</p>
+      <ul class="notes">
+        <li class="u" style="--d:1.3s">“modern” could mean many looks. Which sites do you like?</li>
+        <li class="m" style="--d:3.3s">Deadline date, page count and who supplies content are missing.</li>
+        <li class="c" style="--d:3.7s">Online ordering is confirmed.</li>
+      </ul>
+    </figure>
+  </section>
+
+  <ol class="steps">
+    <li><b>1</b>Paste the request exactly as the client wrote it.</li>
+    <li><b>2</b>Check each point against the client’s own words.</li>
+    <li><b>3</b>Edit the draft, then copy the questions to the client.</li>
+  </ol>
+
+  <section id="app" class="app">
+    <div class="panel">
+      <label for="req"><h2>Client request</h2></label>
+      <textarea id="req" rows="6" placeholder="Paste an email or chat message here…"></textarea>
+      <div class="bar">
+        <div class="samples">
+          <span class="muted">Samples:</span>
+          <button class="chip" data-s="0">Vague request</button>
+          <button class="chip" data-s="1">Detailed request</button>
+          <button class="chip" data-s="2">App idea</button>
+        </div>
+        <div class="acts">
+          <span id="count" class="muted">0 words</span>
+          <button id="clear" class="btn ghost">Clear</button>
+          <button id="go" class="btn">Review request</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="out" hidden>
+      <div class="panel sum">
+        <span class="muted">Readiness</span>
+        <h2><span id="score">0</span>%: <span id="verdict"></span></h2>
+        <div class="meter" id="meter"><i class="c"></i><i class="u"></i><i class="m"></i></div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h3>Original request</h3>
+          <p class="muted small">Highlights show where each point comes from. Tap one to jump to its review.</p>
+          <div id="orig" class="orig"></div>
+        </div>
+        <div class="panel">
+          <h3>Review</h3>
+          <div id="flt" class="filters"></div>
+          <div id="list" class="list"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Edit, copy, send</h3>
+        <div class="tabs" id="tabs">
+          <button data-t="brief" class="on">Draft brief</button>
+          <button data-t="list">Checklist</button>
+          <button data-t="ask">Client questions</button>
+        </div>
+        <textarea id="doc" spellcheck="false" aria-label="Editable draft"></textarea>
+        <div class="bar">
+          <span class="muted small">Every line is editable. Unresolved fields say “To be confirmed”.</span>
+          <div class="acts">
+            <button id="reset" class="btn ghost">Reset</button>
+            <button id="dl" class="btn ghost">Download .txt</button>
+            <button id="cp" class="btn">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Built by Team Nova Blasters for the hackathon. BriefReady runs entirely in your browser, so nothing is uploaded.</footer>
+<div id="toast" class="toast" role="status"></div>
+<script src="script.js"></script>
+</body>
+</html>
