@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BriefReady</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: bright pop template. Sunny top bar, big gradient hero, colour-coded cards with thick ink outlines and hard offset shadows, then the workbench and reviews. */
+:root{
+  --bg:#FBF9FF; --surface:#FFFFFF; --ink:#14122B; --muted:#5B5878; --line:#E3DEFA;
+  --bd:#14122B; --sh:#14122B; --bar:#FFD93D;
+  --accent:#7B5CFF; --accent-ink:#FFFFFF;
+  --c-yellow:#FFD93D; --c-pink:#FF6B9D; --c-mint:#3DDBB0; --c-sky:#4DB8FF; --c-orange:#FF8A3D; --card-ink:#14122B;
+  --ok:#0B6B4D; --ok-bg:#B6F2DD; --warn:#6B4A00; --warn-bg:#FFE27A; --bad:#A3123F; --bad-bg:#FFC2D6;
+  --font-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15122B; --surface:#211C40; --ink:#F4F1FF; --muted:#B4AFD6; --line:#3A3366;
+  --bd:#6A5FC4; --sh:#000000; --bar:#2A2352;
+  --accent:#9B83FF; --accent-ink:#14122B;
+  --ok:#8CF0CB; --ok-bg:#12493A; --warn:#FFDB6B; --warn-bg:#4A3A0A; --bad:#FFA3C0; --bad-bg:#5A1A33; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15122B; --surface:#211C40; --ink:#F4F1FF; --muted:#B4AFD6; --line:#3A3366;
+  --bd:#6A5FC4; --sh:#000000; --bar:#2A2352;
+  --accent:#9B83FF; --accent-ink:#14122B;
+  --ok:#8CF0CB; --ok-bg:#12493A; --warn:#FFDB6B; --warn-bg:#4A3A0A; --bad:#FFA3C0; --bad-bg:#5A1A33; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bar);z-index:30}
+h1,h2,h3{font-family:var(--font-display);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(2.1rem,5.6vw,3.7rem);font-weight:800}
+h2{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:800}
+h3{font-size:1.08rem;font-weight:700}
+p{margin:0}
+a{color:var(--accent)}
+.wrap{width:100%;max-width:1120px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.eyebrow{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+:focus-visible{outline:3px solid var(--c-pink);outline-offset:2px;border-radius:6px}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bar);border-bottom:2px solid var(--bd)}
+.bar .wrap{display:flex;align-items:center;gap:20px;padding-block:10px}
+.brand{font-family:var(--font-display);font-weight:800;font-size:1.2rem;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.brand i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-style:normal;font-size:.95rem;border:2px solid var(--bd);box-shadow:2px 2px 0 var(--sh)}
+.menu{display:flex;gap:4px;overflow-x:auto;min-width:0;scrollbar-width:none;margin-left:auto;padding:3px}
+.menu::-webkit-scrollbar{display:none}
+.menu a{padding:6px 12px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap;font-size:.88rem;border:2px solid transparent}
+.menu a:hover{border-color:var(--bd);background:var(--surface)}
+.menu a.on{border-color:var(--bd);background:var(--c-pink);color:#14122B}
+
+
+/* language switcher */
+.langs{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+.langs .lbl{font-weight:700;font-size:.95rem;color:#14122B}
+.lang-btn{font:inherit;cursor:pointer;border:2px solid #14122B;background:#fff;color:#14122B;padding:10px 18px;border-radius:12px;font-weight:800;font-size:1rem;box-shadow:3px 3px 0 #14122B;transition:transform .1s,box-shadow .1s,background .1s}
+.lang-btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 #14122B;background:#FFF1B8}
+.lang-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #14122B}
+.lang-btn[aria-pressed="true"]{background:#14122B;color:#fff}
+@media (prefers-reduced-motion:reduce){.lang-btn{transition:none}}
+/* hero */
+.hero{padding-block:48px 40px;background:linear-gradient(135deg,var(--c-yellow) 0%,var(--c-orange) 45%,var(--c-pink) 100%);border-bottom:2px solid var(--bd);color:var(--card-ink)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:start}
+.hero .eyebrow{color:#14122B;background:#fff;border:2px solid #14122B;border-radius:999px;padding:3px 12px;display:inline-block}
+.hero p.lead{font-size:1.1rem;color:#2B2750;margin-top:16px;max-width:52ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px}
+.cta .muted{color:#2B2750}
+.ex{background:#fff;color:#14122B;border:2px solid #14122B;border-radius:18px;padding:18px;min-width:0;box-shadow:6px 6px 0 #14122B;transform:rotate(1.2deg)}
+.ex .quote{font-size:.95rem}
+.ex ul{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px;font-size:.88rem}
+.ex li{display:flex;gap:8px;align-items:flex-start}
+.ex .pill.confirmed{background:#B6F2DD;color:#0B6B4D}
+.ex .pill.unclear{background:#FFE27A;color:#6B4A00}
+.ex .pill.missing{background:#FFC2D6;color:#A3123F}
+.ex mark{color:#14122B}
+.ex mark.m-confirmed{background:#B6F2DD}
+.ex mark.m-unclear{background:#FFE27A}
+
+.hero-col{min-width:0}
+.hero-art svg{display:block;width:100%;height:auto;max-width:360px;margin:-8px 0 14px auto}
+
+/* buttons, chips, pills */
+button{font:inherit;cursor:pointer}
+.btn{border:2px solid var(--bd);background:var(--surface);color:var(--ink);padding:8px 15px;border-radius:12px;font-weight:700;font-size:.9rem;text-decoration:none;display:inline-block;box-shadow:3px 3px 0 var(--sh);transition:transform .1s,box-shadow .1s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--sh)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--sh)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chip{border:2px solid var(--bd);background:var(--surface);color:var(--ink);padding:5px 12px;border-radius:999px;font-size:.84rem;font-weight:600}
+.chip:hover{background:var(--c-yellow);color:#14122B}
+.chip[aria-pressed="true"]{background:var(--c-pink);color:#14122B}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:7px;font-weight:700;white-space:nowrap;border:1.5px solid currentColor}
+.pill.confirmed{background:var(--ok-bg);color:var(--ok)}
+.pill.unclear{background:var(--warn-bg);color:var(--warn)}
+.pill.missing{background:var(--bad-bg);color:var(--bad)}
+mark{border-radius:5px;padding:1px 4px;color:var(--ink);cursor:pointer}
+mark.m-confirmed{background:var(--ok-bg)}
+mark.m-unclear{background:var(--warn-bg)}
+mark.flash,.rv.flash{outline:3px solid var(--c-pink);outline-offset:1px}
+
+/* how it works */
+.how{padding-block:40px 20px}
+.how ol{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.how li{border:2px solid var(--bd);border-radius:16px;padding:18px;min-width:0;color:var(--card-ink);box-shadow:5px 5px 0 var(--sh)}
+.how li:nth-child(1){background:var(--c-yellow)}
+.how li:nth-child(2){background:var(--c-mint)}
+.how li:nth-child(3){background:var(--c-sky)}
+.how li b{font-family:var(--font-display);font-size:1.6rem;display:block;line-height:1}
+.how li p{margin-top:6px;font-size:.92rem}
+
+/* workbench */
+.work{padding-block:40px 20px}
+.work-head{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.panel{background:var(--surface);border:2px solid var(--bd);border-top-width:8px;border-radius:16px;padding:18px;min-width:0;display:flex;flex-direction:column;gap:12px;box-shadow:5px 5px 0 var(--sh)}
+.grid>.panel:nth-child(odd){border-top-color:var(--c-sky)}
+.grid>.panel:nth-child(even){border-top-color:var(--c-pink)}
+.work>.wrap>.panel{border-top-color:var(--c-yellow)}
+.panel-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+label.lbl{font-weight:700;font-size:.9rem}
+textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--bd);border-radius:12px;padding:10px 12px}
+textarea{resize:vertical;min-height:140px}
+textarea:focus,input[type=text]:focus{outline:3px solid var(--c-yellow);outline-offset:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--muted);font-size:.85rem}
+.hl{background:var(--bg);border:2px dashed var(--bd);border-radius:12px;padding:12px;font-size:.95rem;overflow-wrap:anywhere}
+.meter{height:14px;border-radius:99px;background:var(--bg);overflow:hidden;border:2px solid var(--bd)}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--c-mint),var(--c-sky));width:0;transition:width .3s}
+.rvlist{display:grid;gap:10px;max-height:520px;overflow:auto;padding:3px}
+.rv{border:2px solid var(--bd);border-radius:12px;padding:10px 12px;display:grid;gap:4px;cursor:pointer;background:var(--bg);border-left-width:8px}
+.rv:has(.pill.confirmed){border-left-color:var(--c-mint)}
+.rv:has(.pill.unclear){border-left-color:var(--c-yellow)}
+.rv:has(.pill.missing){border-left-color:var(--c-pink)}
+.rv .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rv b{font-weight:700}
+.rv p{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
+.rv p.ask{color:var(--ink)}
+
+/* chat */
+.log{display:flex;flex-direction:column;gap:8px;max-height:340px;min-height:220px;overflow:auto;padding:6px}
+.msg{max-width:86%;padding:9px 13px;border-radius:16px;font-size:.92rem;overflow-wrap:anywhere;border:2px solid var(--bd)}
+.msg.bot{background:var(--c-yellow);color:#14122B;align-self:flex-start;border-bottom-left-radius:4px}
+.msg.you{background:var(--accent);color:var(--accent-ink);align-self:flex-end;border-bottom-right-radius:4px}
+.send{display:flex;gap:8px}
+.send input{flex:1;min-width:0}
+
+/* output */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px}
+.tabs button{border:2px solid var(--bd);background:var(--surface);color:var(--ink);padding:6px 13px;font-weight:700;border-radius:999px;white-space:nowrap;font-size:.86rem}
+.tabs button[aria-selected="true"]{background:var(--c-mint);color:#14122B;box-shadow:2px 2px 0 var(--sh)}
+#out{min-height:300px;font-family:var(--font-mono);font-size:.8rem;line-height:1.6}
+.toast{min-height:1.2em;font-size:.84rem;color:var(--ok);font-weight:600}
+
+/* reviews */
+.revs{padding-block:40px 64px}
+.stars{display:flex;gap:2px;border:0;padding:0;margin:0}
+.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.stars label{font-size:1.9rem;line-height:1;color:var(--line);cursor:pointer;padding:2px;-webkit-text-stroke:1px var(--bd)}
+.stars label.on{color:#FFB800}
+.stars input:focus-visible + label{outline:3px solid var(--c-pink);border-radius:6px}
+.rlist{display:grid;gap:12px}
+.rcard{border:2px solid var(--bd);border-radius:12px;padding:12px;background:var(--bg);overflow-wrap:anywhere}
+.rcard:nth-child(3n+1){background:var(--c-yellow);color:#14122B}
+.rcard:nth-child(3n+2){background:var(--c-mint);color:#14122B}
+.rcard:nth-child(3n){background:var(--c-sky);color:#14122B}
+.rcard .muted{color:#2B2750}
+.rcard .s{color:#14122B;letter-spacing:2px}
+footer{background:var(--ink);color:var(--bg);border-top:2px solid var(--bd);padding-block:26px;font-size:.88rem}
+.err{color:var(--bad);font-size:.85rem;min-height:1.2em;font-weight:600}
+
+@media (max-width:860px){
+  .hero .wrap,.grid,.how ol{grid-template-columns:1fr}
+  .bar .wrap{gap:10px}
+  .ex{transform:none}
+  .hero-col{display:contents}
+  .hero-art{order:-2}
+  .hero-right{order:3}
+  .hero-art svg{max-width:280px;margin:0 auto}
+  .hero{padding-block:24px 36px}
+  .hero .wrap{gap:18px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.meter i,.btn{transition:none}}
+</style>
+</head>
+<body>
+
+
+
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><i aria-hidden="true">B</i>BriefReady</a>
+    <nav class="menu" aria-label="Topics">
+      <a href="#how">How it works</a>
+      <a href="#app">Review a request</a>
+      <a href="#chat">Clarify chat</a>
+      <a href="#draft">Draft</a>
+      <a href="#reviews">Reviews</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">For freelancers and small studios</p>
+      <h1 id="hTitle" style="margin-top:10px">Turn a vague client request into a brief everyone agrees on.</h1>
+      <p class="lead" id="hLead">Paste what the client sent. BriefReady marks every point as confirmed, unclear or missing, quotes their exact words, then asks the open questions in a chat and drafts the brief for you. Nothing is guessed.</p>
+      <div class="cta">
+        <a class="btn primary" id="hCta" href="#app">Try it with a sample</a>
+        <span class="muted">Runs in your browser. No sign-up.</span>
+      </div>
+      <div class="langs" role="group" aria-label="Language">
+        <span class="lbl" id="langLbl">Language:</span>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false">हिन्दी</button>
+        <button type="button" class="lang-btn" data-lang="bn" aria-pressed="false">বাংলা</button>
+        <button type="button" class="lang-btn" data-lang="es" aria-pressed="false">Español</button>
+        <button type="button" class="lang-btn" data-lang="fr" aria-pressed="false">Français</button>
+      </div>
+    </div>
+    <div class="hero-col"><div class="hero-art">
+      <svg viewBox="0 20 480 350" role="img" aria-label="Illustration of a boy at a desk searching on a computer">
+        <circle cx="250" cy="190" r="165" fill="#fff" fill-opacity=".5"/>
+        <ellipse cx="240" cy="364" rx="200" ry="8" fill="#000" opacity=".08"/>
+        <!-- desk -->
+        <rect x="30" y="270" width="420" height="12" rx="3" fill="#C9A47C"/>
+        <rect x="60" y="282" width="10" height="82" fill="#B08A62"/>
+        <rect x="410" y="282" width="10" height="82" fill="#B08A62"/>
+        <!-- monitor -->
+        <rect x="288" y="226" width="18" height="34" fill="#94A3B8"/>
+        <rect x="262" y="256" width="70" height="8" rx="4" fill="#94A3B8"/>
+        <rect x="190" y="86" width="226" height="146" rx="10" fill="#334155"/>
+        <rect x="198" y="94" width="210" height="130" rx="5" fill="#fff"/>
+        <rect x="210" y="104" width="150" height="20" rx="10" fill="#EAF1FE" stroke="#2563EB" stroke-width="1.5"/>
+        <circle cx="223" cy="114" r="4.5" fill="none" stroke="#2563EB" stroke-width="1.8"/>
+        <line x1="226.5" y1="117.5" x2="230" y2="121" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="236" y="111" width="60" height="6" rx="3" fill="#BFD3F7"/>
+        <rect x="210" y="136" width="34" height="10" rx="5" fill="#BBF7D0"/><rect x="252" y="138" width="100" height="6" rx="3" fill="#E2E8F0"/>
+        <rect x="210" y="154" width="34" height="10" rx="5" fill="#FDE68A"/><rect x="252" y="156" width="80" height="6" rx="3" fill="#E2E8F0"/>
+        <rect x="210" y="172" width="34" height="10" rx="5" fill="#FECDD3"/><rect x="252" y="174" width="96" height="6" rx="3" fill="#E2E8F0"/>
+        <rect x="210" y="190" width="34" height="10" rx="5" fill="#BBF7D0"/><rect x="252" y="192" width="70" height="6" rx="3" fill="#E2E8F0"/>
+        <circle cx="376" cy="190" r="15" fill="#2563EB" fill-opacity=".1" stroke="#2563EB" stroke-width="4"/>
+        <line x1="387" y1="201" x2="399" y2="213" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+        <!-- keyboard -->
+        <rect x="224" y="259" width="110" height="11" rx="3" fill="#CBD5E1"/>
+        <!-- plant -->
+        <rect x="424" y="244" width="22" height="26" rx="3" fill="#E08A5B"/>
+        <ellipse cx="428" cy="232" rx="6" ry="14" fill="#4ADE80" transform="rotate(-25 428 232)"/>
+        <ellipse cx="442" cy="230" rx="6" ry="15" fill="#22C55E" transform="rotate(22 442 230)"/>
+        <ellipse cx="435" cy="226" rx="5" ry="14" fill="#4ADE80"/>
+        <!-- chair -->
+        <rect x="84" y="196" width="12" height="108" rx="6" fill="#94A3B8"/>
+        <rect x="92" y="300" width="104" height="12" rx="6" fill="#94A3B8"/>
+        <rect x="138" y="312" width="9" height="38" fill="#64748B"/>
+        <rect x="100" y="348" width="86" height="7" rx="3.5" fill="#64748B"/>
+        <circle cx="104" cy="360" r="5" fill="#475569"/><circle cx="143" cy="360" r="5" fill="#475569"/><circle cx="182" cy="360" r="5" fill="#475569"/>
+        <!-- boy -->
+        <rect x="190" y="300" width="18" height="52" rx="8" fill="#1E293B"/>
+        <ellipse cx="206" cy="356" rx="17" ry="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+        <rect x="108" y="284" width="100" height="22" rx="11" fill="#1E293B"/>
+        <rect x="130" y="176" width="16" height="22" fill="#EFC7A0"/>
+        <rect x="102" y="188" width="58" height="108" rx="24" fill="#60A5FA"/>
+        <path d="M146 208 Q190 222 232 258" fill="none" stroke="#60A5FA" stroke-width="15" stroke-linecap="round"/>
+        <circle cx="236" cy="258" r="7.5" fill="#EFC7A0"/>
+        <circle cx="138" cy="158" r="28" fill="#EFC7A0"/>
+        <path d="M110 156 a28 28 0 0 1 56 -2 q-12 -14 -26 -10 q-16 -6 -30 12z" fill="#1F2937"/>
+        <circle cx="111" cy="164" r="5" fill="#E2B58A"/>
+        <circle cx="156" cy="160" r="2.8" fill="#1F2937"/>
+        <path d="M150 174 q6 4 12 0" fill="none" stroke="#9A5B3A" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="154" cy="160" r="8" fill="none" stroke="#334155" stroke-width="1.6"/>
+        <line x1="146" y1="160" x2="136" y2="158" stroke="#334155" stroke-width="1.6"/>
+      </svg>
+    </div>
+    <div class="hero-right"><div class="ex" aria-label="Example">
+      <p class="quote">“Hi! We need a <mark class="m-unclear">modern</mark> website for our bakery <mark class="m-unclear">ASAP</mark>. It should be <mark class="m-unclear">clean and simple</mark>, with an <mark class="m-confirmed">online ordering</mark> option.”</p>
+      <ul>
+        <li><span class="pill unclear">~ Unclear</span><span>“modern” could mean many looks. Which sites do you like?</span></li>
+        <li><span class="pill missing">? Missing</span><span>Deadline date, page count and who supplies content.</span></li>
+        <li><span class="pill confirmed">✓ Confirmed</span><span>Online ordering.</span></li>
+      </ul>
+    </div></div></div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>1</b><h3>Paste</h3><p>Drop in the request exactly as the client wrote it, or pick a sample.</p></li>
+      <li><b>2</b><h3>Review and clarify</h3><p>Each point is checked against the client's own words. Answer the open ones in the chat.</p></li>
+      <li><b>3</b><h3>Edit and send</h3><p>Tidy the brief, checklist and client questions, then copy them out.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="work" id="app">
+  <div class="wrap">
+    <div class="work-head">
+      <p class="eyebrow">Workbench</p>
+      <h2>Review a request</h2>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3 id="topic-h">What are you building?</h3>
+        <span class="muted" id="detected"></span>
+      </div>
+      <div class="chips" id="types" role="group" aria-labelledby="topic-h"></div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-head">
+          <label class="lbl" for="req">Client request</label>
+          <span class="muted" id="wc">0 words</span>
+        </div>
+        <div class="row" role="group" aria-label="Samples">
+          <span class="muted">Samples:</span>
+          <button class="chip" data-sample="vague" type="button">Vague request</button>
+          <button class="chip" data-sample="detailed" type="button">Detailed request</button>
+          <button class="chip" data-sample="app" type="button">App idea</button>
+        </div>
+        <textarea id="req" placeholder="Paste the client's message here"></textarea>
+        <div class="row">
+          <button class="btn primary" id="go" type="button">Review request</button>
+          <span class="err" id="reqerr" role="alert"></span>
+        </div>
+<ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:4px">
+          <li>Analysis works for English requests only. Hindi, Bengali and mixed-language requests are not supported yet.</li>
+          <li>Very long or messy requests may be analysed less accurately, so check each label before sending anything.</li>
+        </ul>
+        <h3>Original request</h3>
+        <p class="muted">Highlights show where each point comes from. Tap one to jump to its review.</p>
+        <div class="hl" id="hl"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Review</h3>
+          <span class="muted" id="ready"></span>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="bar"></i></div>
+        <div class="rvlist" id="rvlist"></div>
+      </div>
+    </div>
+
+    <div class="grid" id="chat">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Clarify chat</h3>
+          <span class="muted" id="prog"></span>
+        </div>
+        <p class="muted">Answer as the client would, or paste their reply. Each answer fills a gap in the brief.</p>
+        <div class="log" id="log" role="log" aria-live="polite" aria-label="Clarify chat"></div>
+        <div class="chips" id="sugg"></div>
+        <form class="send" id="sendf">
+          <label for="ans" style="position:absolute;left:-9999px">Answer</label>
+          <input type="text" id="ans" placeholder="Type an answer" autocomplete="off">
+          <button class="btn primary" type="submit" id="sendb">Send</button>
+          <button class="btn" type="button" id="skip">Skip</button>
+        </form>
+        <div class="row"><button class="btn" type="button" id="restart">Restart chat</button></div>
+      </div>
+
+      <div class="panel" id="draft">
+        <div class="panel-head">
+          <h3>Edit, copy, send</h3>
+          <span class="muted" id="edited"></span>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Outputs">
+          <button role="tab" type="button" data-tab="brief" aria-selected="true">Draft brief</button>
+          <button role="tab" type="button" data-tab="list" aria-selected="false">Checklist</button>
+          <button role="tab" type="button" data-tab="ask" aria-selected="false">Client questions</button>
+        </div>
+        <p class="muted">Every line is editable. Unresolved fields say “To be confirmed”.</p>
+        <label for="out" style="position:absolute;left:-9999px">Output text</label>
+        <textarea id="out"></textarea>
+        <div class="row">
+          <button class="btn" id="reset" type="button">Reset</button>
+          <button class="btn" id="dl" type="button">Download .txt</button>
+          <button class="btn primary" id="copy" type="button">Copy</button>
+        </div>
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="revs" id="reviews">
+  <div class="wrap">
+    <div class="work-head">
+      <p class="eyebrow">Feedback</p>
+      <h2>Reviews</h2>
+    </div>
+    <div class="grid">
+      <form class="panel" id="rform" novalidate>
+        <h3>Rate your review</h3>
+        <fieldset class="stars" id="stars" aria-label="Rating out of 5"></fieldset>
+        <div>
+          <label class="lbl" for="rname">Name (optional)</label>
+          <input type="text" id="rname" maxlength="40" autocomplete="name">
+        </div>
+        <div>
+          <label class="lbl" for="rtext">What worked, what did not?</label>
+          <textarea id="rtext" maxlength="400" style="min-height:90px"></textarea>
+        </div>
+        <div class="row">
+          <button class="btn primary" type="submit">Post review</button>
+          <span class="err" id="rerr" role="alert"></span>
+        </div>
+        <p class="muted" id="rnote">Loading reviews...</p>
+      </form>
+      <div class="panel">
+        <div class="panel-head"><h3>What people said</h3><span class="muted" id="avg"></span></div>
+        <div class="rlist" id="rlist"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">Built for the CodeCrafters HACKwithPUNE hackathon. Your client requests are analysed in your browser and never uploaded. Only public reviews are stored on the server.</div>
+</footer>
+
+<script>
+/*LOGIC-START*/
+const SAMPLES={
+  vague:"Hi! We need a modern website for our bakery ASAP. It should be clean and simple, with an online ordering option.",
+  detailed:"Hello, we run a small coffee roastery in Pune and want a 5 page website to sell our beans online. Our customers are home brewers and cafes. Pages: Home, Shop, About, Blog and Contact, with checkout and payment. Budget is ₹60,000. We need it live by 15 January 2027. We will provide the logo, photos and all the text. We like the look of Blue Bottle and want warm brown colors. Built on Shopify please.",
+  app:"I want an app like Uber but for tutors. Students book a tutor, pay in the app and rate them. It should be user-friendly and cheap to build. Android and iOS."
+};
+const TYPE_LABEL={website:'Website',app:'App',brand:'Brand and logo',marketing:'Campaign',other:'Something else'};
+const TYPE_FIELDS={
+  website:['goal','audience','scope','style','tech','content','deadline','budget'],
+  app:['goal','audience','scope','platform','style','content','deadline','budget'],
+  brand:['goal','audience','style','deliverables','content','deadline','budget'],
+  marketing:['goal','audience','channels','content','deadline','budget'],
+  other:['goal','audience','scope','content','deadline','budget']
+};
+const TYPE_WORDS={
+  brand:/\b(logo|branding|brand identity|brand kit|rebrand)\b/gi,
+  marketing:/\b(campaign|ads?|marketing|social media|promotion|promo|poster|flyers?)\b/gi,
+  app:/\b(apps?|android|ios|iphone|mobile app)\b/gi,
+  website:/\b(web ?sites?|web ?pages?|landing page|web ?shop|online store|site)\b/gi
+};
+const F={
+  goal:{label:'Goal',
+    hit:/\b(?:to|so that|in order to)\s+(?:sell|increase|grow|get|attract|showcase|book|manage|track|automate|reduce|collect|generate|promote|launch|reach|boost|improve|handle|take|accept|let|allow|help|show|share|teach|connect)\b[^.\n]{0,50}|\b(?:goal|purpose|aim|objective)\b[^.\n]{0,50}/gi,
+    vague:null,ask:'What should this achieve for the business? For example more orders, more bookings or a better image.',
+    chips:['Get more online orders','Show our work to new clients','Book more appointments']},
+  audience:{label:'Audience',
+    hit:/\b(?:customers?|buyers?|shoppers?|visitors?|users?(?![- ]friendly)|students?|teachers?|parents?|patients?|members?|employees|staff|audience|target (?:group|market)|young (?:people|adults)|kids|children|teenagers?|professionals|small businesses|locals?|tourists?|travell?ers?|subscribers?|readers?|followers)\b/gi,
+    vague:null,ask:'Who will use it? Describe the typical person: age, place, what they want.',chips:[]},
+  scope:{label:'Scope and features',
+    hit:/\b\d+\s*(?:pages?|screens?|features?|sections?|languages?)\b|\b(?:online ordering|bookings?|book|payments?|pay|login|log in|sign ?up|checkout|cart|dashboard|blog|gallery|contact form|live chat|chat|search|notifications?|admin panel|catalog(?:ue)?|menu|map|newsletter|e-?commerce|shop|store|rate|reviews?|upload|track(?:ing)?|order(?:s|ing)?)\b/gi,
+    vague:/\b(?:everything|all the features|some features|many features|etc\.?|and so on|stuff|things|basic features|usual features)\b/gi,
+    ask:'How many pages or screens, and which features are a must for the first version?',
+    askVague:'You wrote “{q}”. Which exact features or pages do you need?',chips:[]},
+  style:{label:'Look and feel',
+    hit:/\b(?:like|love)\s+the\s+(?:look|style|design)\s+of\s+\w+(?:\s\w+)?|\b(?:brand guidelines|dark mode|light theme|palette|pastel|black and white|(?:\w+\s+){0,2}colou?rs?|colou?r scheme|fonts?|typography)\b|https?:\/\/\S+|\b[\w-]+\.(?:com|in|io)\b/gi,
+    vague:/\b(?:modern|clean|simple|sleek|professional|nice|beautiful|attractive|cool|premium|elegant|catchy|trendy|stylish|fresh|minimali(?:st|stic)|user[- ]friendly|good[- ]looking|eye[- ]catching)\b/gi,
+    ask:'Which sites or brands do you like the look of, and are there colours or a logo to follow?',
+    askVague:'You wrote “{q}”, which can mean many looks. Can you share two or three examples you like?',
+    chips:['Minimal, white, one accent colour','Bold and colourful','I will send example links']},
+  tech:{label:'Platform and hosting',
+    hit:/\b(?:wordpress|shopify|wix|squarespace|webflow|react|next\.?js|html|php|laravel|django|node|hosting|domain|cms|godaddy|vercel|netlify|mobile[- ]friendly|responsive)\b/gi,
+    vague:null,ask:'Is there a platform you must use, and do you already have a domain and hosting?',
+    chips:['No preference','WordPress','Shopify']},
+  platform:{label:'Platforms',
+    hit:/\b(?:android|ios|iphone|ipad|flutter|react native|both platforms|play store|app store|web app|pwa|swift|kotlin)\b/gi,
+    vague:null,ask:'Which platforms: Android, iOS or both? Should there also be a web version?',
+    chips:['Android only','iOS only','Android and iOS']},
+  channels:{label:'Channels',
+    hit:/\b(?:instagram|facebook|linkedin|youtube|google ads|email|newsletter|whatsapp|print|flyers?|posters?|tiktok|twitter|billboards?|radio|seo|reels?|banner ads?)\b/gi,
+    vague:/\b(?:social media|online|digital)\b/gi,
+    ask:'Which channels should it run on, for example Instagram, email or print?',
+    askVague:'You wrote “{q}”. Which exact channels should it run on?',chips:[]},
+  deliverables:{label:'Deliverables',
+    hit:/\b(?:svg|png|pdf|vector|business cards?|letterhead|brand (?:guide|book|guidelines)|favicon|social (?:media )?(?:kit|templates?)|\d+\s*(?:concepts?|options?|versions?|variations?|revisions?|rounds?))\b/gi,
+    vague:/\b(?:full|complete)\s+(?:branding|identity)\b|\bbranding\b/gi,
+    ask:'Which files do you need, and how many concepts and revision rounds are included?',
+    askVague:'You wrote “{q}”. Which files do you need, and how many concepts and revision rounds?',chips:[]},
+  content:{label:'Content and assets',
+    hit:/\b(?:we|i)(?:'ll|’ll| will| can)?\s+(?:provide|supply|send|give|share|write)\b[^.\n]{0,40}|\b(?:we|i) (?:already )?have (?:the |our )?(?:logo|photos?|content|copy|text|images?|pictures?|brand)\b|\bour (?:logo|photos?|brand guidelines)\b/gi,
+    vague:null,ask:'Who supplies the text, photos and logo, and by when?',
+    chips:['We provide everything','Please write it for us','A mix of both']},
+  deadline:{label:'Deadline',
+    hit:/\b(?:by|before|until|due(?: on)?|on)\s+(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+\d{1,2}(?:st|nd|rd|th)?(?!\d))?(?:,?\s+\d{4})?|\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b|\b(?:within|in)\s+\d+\s+(?:days?|weeks?|months?)\b|\b(?:next|this)\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\bend of (?:the )?(?:week|month|year)\b/gi,
+    vague:/\b(?:asap|as soon as possible|soon|urgent(?:ly)?|quick(?:ly)?|fast|right away|immediately|rush|yesterday)\b/gi,
+    ask:'What is the exact launch date, and is anything tied to it, such as an event or a sale?',
+    askVague:'You wrote “{q}”. What exact date do you need it by?',
+    chips:['Within 2 weeks','End of next month','Flexible']},
+  budget:{label:'Budget',
+    hit:/(?:₹|\$|€|£|\brs\.?|\binr|\busd)\s?\d[\d,.]*\s?(?:k|lakhs?|lacs?)?|\b\d[\d,.]*\s?(?:k|lakhs?|lacs?|rupees|dollars|usd|inr|bucks)\b|\bbudget\s+(?:of|is|around|up to)\s+(?:(?:₹|\$|€|£|rs\.?|inr|usd)\s?)?\d[\d,.]*\s?(?:k|lakhs?|lacs?)?/gi,
+    vague:/\b(?:cheap|affordable|low[- ]cost|reasonable|not too expensive|flexible budget|budget[- ]friendly|inexpensive)\b/gi,
+    ask:'What budget range do you have in mind?',
+    askVague:'You wrote “{q}”. What amount or range is comfortable?',
+    chips:['Under ₹25,000','₹25,000 to ₹75,000','Not sure yet']}
+};
+const UNSURE=/^\s*(not sure|unsure|no idea|don'?t know|dont know|tbd|later|undecided|skip)/i;
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function cap(s){return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function collect(re,text){
+  const out=[];if(!re)return out;
+  const r=new RegExp(re.source,'gi');let m;
+  while((m=r.exec(text))){if(!m[0].length){r.lastIndex++;continue;}out.push({s:m.index,e:m.index+m[0].length,t:m[0].trim()});}
+  return out;
+}
+function detectType(text){
+  let best='other',max=0;
+  for(const k of ['website','app','marketing','brand']){
+    const n=collect(TYPE_WORDS[k],text).length;
+    if(n>max){max=n;best=k;}
+  }
+  return best;
+}
+function uniq(arr){const seen=new Set();return arr.filter(x=>{const k=x.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});}
+function analyze(text,type){
+  const items=TYPE_FIELDS[type].map(key=>{
+    const f=F[key];
+    const hits=collect(f.hit,text),vg=collect(f.vague,text);
+    let status='missing',spans=[],value='';
+    if(hits.length){status='confirmed';spans=hits;value=cap(uniq(hits.map(h=>h.t)).slice(0,4).join(', '));}
+    else if(vg.length){status='unclear';spans=vg;value=uniq(vg.map(h=>h.t.toLowerCase())).slice(0,3).join(', ');}
+    value=value.replace(/[.,;\s]+$/,'');
+    if(value.length>90)value=value.slice(0,87)+'...';
+    return {key,label:f.label,status,spans,value,source:status==='missing'?'':'Client request'};
+  });
+  return items;
+}
+function applyAnswers(items,answers){
+  return items.map(it=>{
+    const a=answers[it.key];
+    if(a===undefined)return it;
+    if(UNSURE.test(a))return {...it,status:'missing',value:'',note:'client is not sure yet',source:'Client answer'};
+    return {...it,status:'confirmed',value:cap(a.trim()),note:'',source:'Client answer'};
+  });
+}
+function questionFor(it){
+  const f=F[it.key];
+  if(it.status==='unclear'&&f.askVague)return f.askVague.replace('{q}',it.value);
+  return f.ask;
+}
+function counts(items){
+  const c={confirmed:0,unclear:0,missing:0};items.forEach(i=>c[i.status]++);return c;
+}
+function marksHtml(text,items){
+  const sp=[];
+  items.forEach(it=>it.spans.forEach(s=>sp.push({s:s.s,e:s.e,k:it.key,st:it.status})));
+  sp.sort((a,b)=>a.s-b.s||b.e-a.e);
+  let out='',pos=0;
+  for(const s of sp){
+    if(s.s<pos)continue;
+    const cls=s.st==='missing'?'m-unclear':'m-'+s.st;
+    out+=esc(text.slice(pos,s.s))+'<mark class="'+cls+'" data-k="'+s.k+'" tabindex="0">'+esc(text.slice(s.s,s.e))+'</mark>';
+    pos=s.e;
+  }
+  out+=esc(text.slice(pos));
+  return out.replace(/\n/g,'<br>');
+}
+function lineFor(it){
+  if(it.status==='confirmed')return it.value;
+  if(it.status==='unclear')return 'To be confirmed (client said “'+it.value+'”)';
+  return it.note?'To be confirmed ('+it.note+')':'To be confirmed';
+}
+function firstSentence(text){
+  const t=text.trim().replace(/\s+/g,' ').replace(/^(?:hi|hello|hey|dear\s+\w+)\b[\s,!.]*/i,'');
+  const m=t.match(/^.{1,240}?[.!?](?:\s|$)/);
+  return (m?m[0]:t.slice(0,240)).trim();
+}
+function buildBrief(text,type,items,date){
+  const c=counts(items),open=items.filter(i=>i.status!=='confirmed').map(i=>i.label);
+  return ['PROJECT BRIEF: '+TYPE_LABEL[type],'Prepared '+date,'',
+    'SUMMARY',firstSentence(text),'',
+    'REQUIREMENTS',
+    ...items.map(i=>i.label+': '+lineFor(i)),'',
+    'STATUS',c.confirmed+' of '+items.length+' points confirmed.'+(open.length?' Open: '+open.join(', ')+'.':' Ready for sign-off.'),'',
+    "CLIENT'S ORIGINAL REQUEST",'“'+text.trim()+'”'].join('\n');
+}
+function buildList(type,items){
+  return ['BRIEF CHECKLIST: '+TYPE_LABEL[type],'[x] confirmed   [?] unclear   [ ] missing','',
+    ...items.map(i=>{
+      const m=i.status==='confirmed'?'[x]':i.status==='unclear'?'[?]':'[ ]';
+      return m+' '+i.label+': '+(i.status==='confirmed'?i.value:i.status==='unclear'?'client said “'+i.value+'”':(i.note?'to be confirmed ('+i.note+')':'to be confirmed'));
+    })].join('\n');
+}
+function buildAsk(items){
+  const open=items.filter(i=>i.status!=='confirmed');
+  if(!open.length)return "Hi, thanks for the details. Everything I need is covered, so I will confirm the brief and send it back for your sign-off.";
+  return ['Hi, thanks for sending this over. To start without guessing, could you answer these?','',
+    ...open.map((i,n)=>(n+1)+'. '+questionFor(i)),'','Thanks!'].join('\n');
+}
+/*LOGIC-END*/
+
+/* ---------- UI ---------- */
+const $=s=>document.querySelector(s);
+const S={text:'',choice:'auto',type:'website',base:[],items:[],answers:{},chat:[],queue:[],pos:0,tab:'brief',out:{brief:'',list:'',ask:''},dirty:{brief:false,list:false,ask:false}};
+const TYPE_CHIPS=[['auto','Auto-detect'],['website','Website'],['app','App'],['brand','Brand and logo'],['marketing','Campaign'],['other','Something else']];
+
+function dateStr(){return new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function wc(t){const w=t.trim().split(/\s+/).filter(Boolean);return w.length;}
+
+function renderTypes(){
+  $('#types').innerHTML=TYPE_CHIPS.map(([k,l])=>'<button class="chip" type="button" data-type="'+k+'" aria-pressed="'+(S.choice===k)+'">'+l+'</button>').join('');
+}
+function renderRequest(){
+  $('#detected').textContent='Reviewing as: '+TYPE_LABEL[S.type];
+  $('#hl').innerHTML=S.text?marksHtml(S.text,S.items):'<span class="muted">Nothing reviewed yet.</span>';
+}
+function renderReview(){
+  const c=counts(S.items),n=S.items.length;
+  $('#ready').textContent=c.confirmed+' of '+n+' confirmed';
+  $('#bar').style.width=(n?Math.round(c.confirmed/n*100):0)+'%';
+  const icon={confirmed:'✓',unclear:'~',missing:'?'},word={confirmed:'Confirmed',unclear:'Unclear',missing:'Missing'};
+  $('#rvlist').innerHTML=S.items.map(it=>{
+    let body='';
+    if(it.status==='confirmed')body='<p>'+esc(it.value)+' <span class="muted">('+esc(it.source)+')</span></p>';
+    else{
+      if(it.status==='unclear')body='<p>Client said “'+esc(it.value)+'”.</p>';
+      else if(it.note)body='<p>Client is not sure yet.</p>';
+      body+='<p class="ask">'+esc(questionFor(it))+'</p>';
+    }
+    return '<div class="rv" data-k="'+it.key+'" tabindex="0"><div class="top"><b>'+esc(it.label)+'</b><span class="pill '+it.status+'">'+icon[it.status]+' '+word[it.status]+'</span></div>'+body+'</div>';
+  }).join('');
+}
+function regen(){
+  const d=dateStr();
+  if(!S.dirty.brief)S.out.brief=buildBrief(S.text,S.type,S.items,d);
+  if(!S.dirty.list)S.out.list=buildList(S.type,S.items);
+  if(!S.dirty.ask)S.out.ask=buildAsk(S.items);
+}
+function renderOut(){
+  $('#out').value=S.out[S.tab];
+  $('#edited').textContent=S.dirty[S.tab]?'Edited. Reset to refresh from the review.':'';
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
+}
+function renderChat(){
+  const log=$('#log');
+  log.innerHTML=S.chat.map(m=>'<div class="msg '+m.from+'">'+esc(m.text)+'</div>').join('');
+  log.scrollTop=log.scrollHeight;
+  const done=S.pos>=S.queue.length;
+  $('#prog').textContent=S.queue.length?(done?'All asked':'Question '+(S.pos+1)+' of '+S.queue.length):'';
+  $('#ans').disabled=done;$('#sendb').disabled=done;$('#skip').disabled=done;
+  const k=S.queue[S.pos];
+  $('#sugg').innerHTML=(!done&&k?F[k].chips:[]).map(t=>'<button class="chip" type="button" data-sugg="'+esc(t)+'">'+esc(t)+'</button>').join('');
+}
+function renderAll(){renderTypes();renderRequest();renderReview();regen();renderOut();renderChat();}
+
+function startChat(){
+  S.queue=S.items.filter(i=>i.status!=='confirmed').map(i=>i.key);S.pos=0;
+  S.chat=[{from:'bot',text:S.queue.length?'I will ask about the '+S.queue.length+' open points, one at a time. Answer as the client would.':'Every point is already confirmed. Check the draft and send it.'}];
+  if(S.queue.length)pushQ();
+}
+function pushQ(){
+  const it=S.items.find(i=>i.key===S.queue[S.pos]);
+  S.chat.push({from:'bot',text:questionFor(it)});
+}
+function finishIfDone(){
+  if(S.pos<S.queue.length){pushQ();return;}
+  const c=counts(S.items);
+  S.chat.push({from:'bot',text:'Done. '+c.confirmed+' of '+S.items.length+' points are confirmed.'+(c.confirmed<S.items.length?' The open ones are in the client questions tab.':' The brief is ready for sign-off.')});
+}
+function answer(text){
+  const k=S.queue[S.pos];
+  S.answers[k]=text;S.chat.push({from:'you',text});
+  S.items=applyAnswers(S.base,S.answers);S.pos++;
+  finishIfDone();
+  renderRequest();renderReview();regen();renderOut();renderChat();
+}
+function skip(){S.chat.push({from:'you',text:'Skip for now'});S.pos++;finishIfDone();renderChat();}
+
+function review(text){
+  S.text=text.trim();
+  if(wc(S.text)<3){$('#reqerr').textContent='Paste the client request first.';return false;}
+  $('#reqerr').textContent='';
+  S.type=S.choice==='auto'?detectType(S.text):S.choice;
+  S.base=analyze(S.text,S.type);S.answers={};S.items=applyAnswers(S.base,S.answers);
+  S.dirty={brief:false,list:false,ask:false};
+  startChat();renderAll();return true;
+}
+
+function focusKey(k){
+  document.querySelectorAll('.flash').forEach(e=>e.classList.remove('flash'));
+  const els=[...document.querySelectorAll('.rv[data-k="'+k+'"],mark[data-k="'+k+'"]')];
+  els.forEach(e=>e.classList.add('flash'));
+  const rv=document.querySelector('.rv[data-k="'+k+'"]');
+  if(rv)rv.scrollIntoView({block:'nearest'});
+  setTimeout(()=>els.forEach(e=>e.classList.remove('flash')),1400);
+}
+function toast(t){$('#toast').textContent=t;setTimeout(()=>{if($('#toast').textContent===t)$('#toast').textContent='';},2200);}
+
+/* events */
+$('#req').addEventListener('input',e=>{$('#wc').textContent=wc(e.target.value)+' words';});
+$('#go').addEventListener('click',()=>review($('#req').value));
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-type],[data-sample],[data-sugg],mark[data-k],.rv,[data-tab]');
+  if(!t)return;
+  if(t.dataset.type){S.choice=t.dataset.type;if(S.text)review($('#req').value);else renderTypes();}
+  else if(t.dataset.sample){const v=SAMPLES[t.dataset.sample];$('#req').value=v;$('#wc').textContent=wc(v)+' words';review(v);}
+  else if(t.dataset.sugg!==undefined){answer(t.dataset.sugg);}
+  else if(t.dataset.tab){S.tab=t.dataset.tab;renderOut();}
+  else if(t.dataset.k){focusKey(t.dataset.k);}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.target.matches('mark[data-k]')||e.target.matches('.rv'))){focusKey(e.target.dataset.k);}
+});
+$('#sendf').addEventListener('submit',e=>{e.preventDefault();const v=$('#ans').value.trim();if(!v)return;$('#ans').value='';answer(v);});
+$('#skip').addEventListener('click',skip);
+$('#restart').addEventListener('click',()=>{S.answers={};S.items=applyAnswers(S.base,S.answers);startChat();regen();renderRequest();renderReview();renderOut();renderChat();});
+$('#out').addEventListener('input',e=>{S.out[S.tab]=e.target.value;S.dirty[S.tab]=true;$('#edited').textContent='Edited. Reset to refresh from the review.';});
+$('#reset').addEventListener('click',()=>{S.dirty={brief:false,list:false,ask:false};regen();renderOut();toast('Reset from the review.');});
+$('#copy').addEventListener('click',()=>{
+  const v=$('#out').value;
+  const fallback=()=>{$('#out').focus();$('#out').select();toast('Text selected. Press copy on your device.');};
+  try{navigator.clipboard.writeText(v).then(()=>toast('Copied.'),fallback);}catch(_){fallback();}
+});
+$('#dl').addEventListener('click',async()=>{
+  try{
+    const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(!d){toast('Download is not available here. Use Copy.');return;}
+    await d.save({filename:'briefready-'+S.tab+'.txt',data:$('#out').value});
+    toast('Saved.');
+  }catch(_){toast('Download was cancelled. Use Copy instead.');}
+});
+
+/* menu highlight */
+const secs=['how','app','chat','draft','reviews'];
+const links=[...document.querySelectorAll('.menu a')];
+if('IntersectionObserver' in window){
+  const io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){links.forEach(l=>l.classList.toggle('on',l.getAttribute('href')==='#'+en.target.id));}});},{rootMargin:'-40% 0px -50% 0px'});
+  secs.forEach(id=>{const el=document.getElementById(id);if(el)io.observe(el);});
+}
+
+/* reviews: shared through /api/reviews (server.js). Anyone can post, no login. */
+const API='/api/reviews';
+let reviews=[],shared=false,mode='';
+function fmtDate(ts){return new Date(ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function setNote(t){$('#rnote').textContent=t;}
+async function loadApi(){
+  const r=await fetch(API,{cache:'no-store'});
+  if(!r.ok)throw new Error('api');
+  const d=await r.json();
+  if(!d||!Array.isArray(d.reviews))throw new Error('api');
+  reviews=d.reviews.map(x=>({rating:+x.rating||0,name:x.name,text:x.text,date:fmtDate(x.ts)}));
+  shared=true;
+}
+async function initRev(){
+  try{
+    await loadApi();mode='api';
+    setNote('Reviews are public. Everyone who visits this page can see them.');renderRev();
+    setInterval(()=>{if(!document.hidden)loadApi().then(renderRev).catch(()=>{});},20000);
+    return;
+  }catch(_){}
+  // No login-based fallback: reviews only work through the public server API.
+  // Keep trying in the background in case the server was just waking up.
+  setNote('Could not reach the review server. Retrying...');
+  renderRev();
+  const retry=setInterval(async()=>{
+    try{await loadApi();mode='api';clearInterval(retry);setNote('Reviews are public. Everyone who visits this page can see them.');renderRev();}catch(_){}
+  },5000);
+}
+function renderStars(sel){
+  $('#stars').innerHTML=[1,2,3,4,5].map(n=>'<input type="radio" name="rate" id="st'+n+'" value="'+n+'"'+(sel===n?' checked':'')+'><label for="st'+n+'" title="'+n+' star'+(n>1?'s':'')+'" class="'+(n<=sel?'on':'')+'">★<span style="position:absolute;left:-9999px">'+n+' star'+(n>1?'s':'')+'</span></label>').join('');
+}
+function renderRev(){
+  const l=$('#rlist');
+  if(!reviews.length){l.innerHTML='<p class="muted">'+(shared?'No reviews yet. Review a sample request, then post the first one.':'Loading reviews...')+'</p>';$('#avg').textContent='';return;}
+  const avg=reviews.reduce((a,r)=>a+r.rating,0)/reviews.length;
+  $('#avg').textContent=avg.toFixed(1)+' / 5 from '+reviews.length+' review'+(reviews.length>1?'s':'');
+  l.innerHTML=reviews.map(r=>'<div class="rcard"><div class="s" aria-label="'+r.rating+' out of 5">'+'★'.repeat(r.rating)+'<span style="opacity:.3">'+'★'.repeat(5-r.rating)+'</span></div><p>'+esc(r.text||'No comment.')+'</p><p class="muted">'+esc(r.name||'Anonymous')+' · '+esc(r.date)+'</p></div>').join('');
+}
+let rating=0;
+$('#stars').addEventListener('change',e=>{rating=+e.target.value;renderStars(rating);});
+$('#rform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!rating){$('#rerr').textContent='Pick a star rating first.';return;}
+  if(!mode){$('#rerr').textContent='Reviews are not available right now. Please try again in a moment.';return;}
+  $('#rerr').textContent='';
+  const entry={rating,name:$('#rname').value.trim().slice(0,40),text:$('#rtext').value.trim().slice(0,400)};
+  const btn=$('#rform button[type=submit]');btn.disabled=true;
+  let ok=false;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)});
+    ok=r.ok;
+    if(ok)await loadApi();
+    else if(r.status===429){btn.disabled=false;$('#rerr').textContent='Too many reviews at once. Please wait a minute.';return;}
+  }catch(_){}
+  btn.disabled=false;
+  if(!ok){$('#rerr').textContent='Could not post your review. Please try again.';return;}
+  rating=0;renderStars(0);$('#rname').value='';$('#rtext').value='';renderRev();
+});
+
+/* boot with a sample so the page is complete at rest */
+$('#req').value=SAMPLES.vague;$('#wc').textContent=wc(SAMPLES.vague)+' words';
+renderStars(0);renderRev();initRev();
+review(SAMPLES.vague);
+</script>
+
+
+<script>
+(function(){
+var T={
+en:{lbl:'Language:',t:'Turn a vague client request into a brief everyone agrees on.',l:'Paste what the client sent. BriefReady marks every point as confirmed, unclear or missing, quotes their exact words, then asks the open questions in a chat and drafts the brief for you. Nothing is guessed.',c:'Try it with a sample'},
+hi:{lbl:'भाषा:',t:'अस्पष्ट क्लाइंट रिक्वेस्ट को स्पष्ट प्रोजेक्ट ब्रीफ में बदलें।',l:'क्लाइंट ने जो भेजा उसे पेस्ट करें। BriefReady हर बिंदु को कन्फर्म, अस्पष्ट या मिसिंग के रूप में चिह्नित करता है, उनके सटीक शब्द उद्धृत करता है, फिर चैट में खुले सवाल पूछता है और आपके लिए ब्रीफ तैयार करता है। कुछ भी अनुमान नहीं लगाया जाता।',c:'सैंपल के साथ आज़माएँ'},
+bn:{lbl:'ভাষা:',t:'অস্পষ্ট ক্লায়েন্ট রিকোয়েস্টকে পরিষ্কার প্রোজেক্ট ব্রিফে পরিণত করুন।',l:'ক্লায়েন্ট যা পাঠিয়েছে তা পেস্ট করুন। BriefReady প্রতিটি পয়েন্ট নিশ্চিত, অস্পষ্ট বা অনুপস্থিত হিসেবে চিহ্নিত করে, তাদের হুবহু কথা উদ্ধৃত করে, তারপর চ্যাটে খোলা প্রশ্ন করে এবং আপনার জন্য ব্রিফ লিখে দেয়। কিছুই অনুমান করা হয় না।',c:'স্যাম্পল দিয়ে চেষ্টা করুন'},
+es:{lbl:'Idioma:',t:'Convierte un mensaje vago del cliente en un brief claro y verificable.',l:'Pega lo que envió el cliente. BriefReady marca cada punto como confirmado, poco claro o faltante, cita sus palabras exactas, luego hace las preguntas abiertas en un chat y redacta el brief por ti. No se adivina nada.',c:'Probar con un ejemplo'},
+fr:{lbl:'Langue :',t:'Transformez une demande client floue en un brief clair et validé.',l:'Collez ce que le client a envoyé. BriefReady classe chaque point comme confirmé, flou ou manquant, cite ses mots exacts, puis pose les questions ouvertes dans un chat et rédige le brief pour vous. Rien n\u2019est deviné.',c:'Essayer avec un exemple'}
+};
+var btns=document.querySelectorAll('.lang-btn');
+function set(code){
+  var d=T[code]; if(!d) return;
+  document.getElementById('hTitle').textContent=d.t;
+  document.getElementById('hLead').textContent=d.l;
+  document.getElementById('hCta').textContent=d.c;
+  document.getElementById('langLbl').textContent=d.lbl;
+  btns.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.lang===code?'true':'false');});
+}
+btns.forEach(function(b){b.addEventListener('click',function(){set(b.dataset.lang);});});
+})();
+</script>
+</body>
+</html>
