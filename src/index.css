@@ -1,27 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  --color-paper: #f2f4f8;
+  --color-paper: #f8f9fb;
   --color-sheet: #ffffff;
-  --color-ink: #101a2c;
-  --color-mute: #526077;
-  --color-line: #d4dce8;
-  --color-cobalt: #2447f5;
-  --color-cobalt-dark: #1a37c9;
-  --color-marker-green: #7be8a4;
-  --color-marker-green-ink: #14532d;
-  --color-marker-yellow: #ffe14d;
-  --color-marker-yellow-ink: #713f12;
-  --color-marker-coral: #ff6b6b;
-  --color-marker-coral-ink: #991b1b;
-  --color-marker-pink: #ff7ab8;
-  --color-marker-rose: #ffb3d6;
-  --color-marker-sky: #4cc9f0;
-  --color-marker-violet: #a78bfa;
+  --color-ink: #0f172a;
+  --color-mute: #64748b;
+  --color-line: #e2e8f0;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
 }
 
 :root {
@@ -35,78 +25,92 @@ html {
 body {
   font-family: var(--font-display);
   background-color: var(--color-paper);
-  background-image: radial-gradient(#c3cdf0 1.3px, transparent 1.3px);
-  background-size: 24px 24px;
   color: var(--color-ink);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Tactile stationery & neo-editorial shadows */
+/* Refined architectural elevation cards (zero cartoon outlines or neon offset shadows) */
 .sticker-card {
-  border: 2px solid var(--color-ink);
-  box-shadow: 6px 6px 0 var(--shadow-accent, var(--color-ink));
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -16px rgba(15, 23, 42, 0.08);
 }
 
 .sticker-card-sm {
-  border: 2px solid var(--color-ink);
-  box-shadow: 4px 4px 0 var(--shadow-accent, var(--color-ink));
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -10px rgba(15, 23, 42, 0.07);
 }
 
 .sticker-btn {
-  border: 2px solid var(--color-ink);
-  box-shadow: 4px 4px 0 var(--color-ink);
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition:
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 0.16s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.16s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .sticker-btn:hover {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--color-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.16);
 }
 
 .sticker-btn:active {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 var(--color-ink);
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-/* Ruled notebook paper effect for client quote specimens */
+/* Subtle editorial document surface for client quotes */
 .ruled-paper {
   background-color: #ffffff;
   background-image: repeating-linear-gradient(
     transparent 0 33px,
-    #e6ecf5 33px 34px
+    #f1f5f9 33px 34px
   );
 }
 
-/* Underlined marker heading highlight */
+/* Understated editorial underline accent (replaces neon highlighter streaks) */
 .heading-mark {
   display: inline;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  background: linear-gradient(transparent 58%, var(--mark-color, #ffe14d) 58%);
-  padding: 0 4px 2px;
+  background: linear-gradient(transparent 78%, rgba(37, 99, 235, 0.16) 78%);
+  padding: 0 2px;
 }
 
-/* Pulse highlight when jumping between original quote and audit card */
+/* Subtle architectural grid texture for the dark obsidian hero */
+.hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Focus flash when jumping between original quote and audit card */
 @keyframes focusFlash {
   0% {
-    box-shadow: 0 0 0 0 rgba(36, 71, 245, 0.65);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
   }
   35% {
-    box-shadow: 0 0 0 5px rgba(36, 71, 245, 0.55);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.35);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(36, 71, 245, 0);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
   }
 }
 
 .flash-hit {
-  animation: focusFlash 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: focusFlash 1.05s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Celebratory highlighter confetti */
+/* Subtle celebratory confetti */
 @keyframes confettiFall {
   0% {
     transform: translate3d(0, -16px, 0) rotate(0deg);
@@ -116,7 +120,7 @@ body {
     opacity: 1;
   }
   100% {
-    transform: translate3d(var(--cf-x, 0px), 108vh, 0) rotate(720deg);
+    transform: translate3d(var(--cf-x, 0px), 108vh, 0) rotate(540deg);
     opacity: 0;
   }
 }
@@ -125,16 +129,15 @@ body {
   position: fixed;
   top: -18px;
   z-index: 60;
-  width: 10px;
-  height: 16px;
-  border: 1.5px solid #101a2c;
+  width: 7px;
+  height: 12px;
   border-radius: 2px;
   pointer-events: none;
-  animation: confettiFall 2.2s var(--cf-delay, 0s) cubic-bezier(0.28, 0.62, 0.4, 1) forwards;
+  animation: confettiFall 2.1s var(--cf-delay, 0s) cubic-bezier(0.28, 0.62, 0.4, 1) forwards;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-cobalt);
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
 

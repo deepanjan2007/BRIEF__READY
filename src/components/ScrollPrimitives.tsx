@@ -25,7 +25,7 @@ export function ScrollProgressBar() {
   return (
     <motion.div
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 right-0 top-[62px] z-40 h-[4px] origin-left bg-[#ffe14d]"
+      className="pointer-events-none fixed left-0 right-0 top-[64px] z-40 h-[2px] origin-left bg-[#2563eb]"
       style={{ scaleX }}
     />
   );

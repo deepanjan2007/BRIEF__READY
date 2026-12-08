@@ -111,6 +111,23 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPublicReview(data) {
+      return data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && data.authorRole in ['Freelancer', 'Agency', 'Developer', 'Client', 'Hackathon Judge', 'Student']
+        && data.rating is number
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 8
+        && data.comment.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
     // ---------- Private User Briefs ----------
     match /briefs/{briefId} {
       allow get: if isSignedIn()
@@ -148,7 +165,6 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Edit brief content and inline follow-up answers
           (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'clientName', 'originalText', 'overrides',
@@ -158,7 +174,6 @@ service cloud.firestore {
             ])
             && incoming().status == existing().status
           ) ||
-          // Action 2: Advance brief lifecycle status (draft -> sent -> approved)
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
             && (
@@ -176,14 +191,11 @@ service cloud.firestore {
 
     // ---------- Public Read-Only Client Share Snapshots ----------
     match /sharedBriefs/{shareId} {
-      // Public single-document read strictly by unguessable shareId (zero owner PII)
       allow get: if isValidId(shareId);
 
-      // Only the creator can list their own active share links
       allow list: if isSignedIn()
         && existing().ownerId == request.auth.uid;
 
-      // Referential integrity: parent brief must exist and belong to caller
       allow create: if isVerifiedUser()
         && isValidId(shareId)
         && incoming().keys().hasAll([
@@ -201,12 +213,35 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/briefs/$(incoming().briefId))
         && get(/databases/$(database)/documents/briefs/$(incoming().briefId)).data.ownerId == request.auth.uid;
 
-      // Shared snapshots are immutable
       allow update: if false;
 
       allow delete: if isVerifiedUser()
         && isValidId(shareId)
         && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- Public Community Reviews (Zero PII) ----------
+    match /publicReviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+
+      allow list: if existing().rating >= 1 && existing().rating <= 5;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && incoming().keys().hasAll([
+          'authorId', 'authorName', 'authorRole', 'rating', 'comment', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'authorId', 'authorName', 'authorRole', 'rating', 'comment', 'createdAt'
+        ])
+        && isValidPublicReview(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reviewId)
+        && existing().authorId == request.auth.uid;
     }
   }
 }

@@ -27,8 +27,26 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import type { LangCode } from './i18n';
 
 export type BriefLifecycleStatus = 'draft' | 'sent' | 'approved';
+
+export type ReviewerRole =
+  | 'Freelancer'
+  | 'Agency'
+  | 'Developer'
+  | 'Client'
+  | 'Hackathon Judge'
+  | 'Student';
+
+export const REVIEWER_ROLES: ReviewerRole[] = [
+  'Hackathon Judge',
+  'Freelancer',
+  'Developer',
+  'Agency',
+  'Client',
+  'Student',
+];
 
 export interface SavedBriefRecord {
   id: string;
@@ -65,6 +83,16 @@ export interface SharedBriefSnapshot {
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
+  createdAt?: Timestamp | null;
+}
+
+export interface PublicReviewRecord {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: ReviewerRole;
+  rating: number;
+  comment: string;
   createdAt?: Timestamp | null;
 }
 
@@ -151,6 +179,60 @@ export async function analyzeViaBackend(
   };
 }
 
+export async function extractTextViaOcr(
+  file: File
+): Promise<{ extractedText: string }> {
+  const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  if (!allowedMimes.includes(file.type)) {
+    throw new Error('Please choose a PNG, JPG, WEBP, or GIF image.');
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    throw new Error('Image is too large. Maximum size is 4 MB.');
+  }
+
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch('/api/ocr', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mimeType: file.type,
+      imageBase64: base64,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Could not extract text from image.');
+  }
+  return { extractedText: data.extractedText };
+}
+
+export async function translateDocumentViaBackend(
+  content: string,
+  targetLang: LangCode
+): Promise<string> {
+  const res = await fetch('/api/translate-doc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, targetLang }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Could not translate document.');
+  }
+  return data.translatedText;
+}
+
 export async function exportViaBackend(params: {
   format: 'markdown' | 'txt' | 'json';
   title: string;
@@ -203,7 +285,6 @@ export function subscribeToUserBriefs(
         id: d.id,
         ...(d.data() as Omit<SavedBriefRecord, 'id'>),
       }));
-      // Sort newest first in client memory to avoid composite index dependency
       records.sort((a, b) => {
         const aSec = a.updatedAt?.toMillis?.() ?? 0;
         const bSec = b.updatedAt?.toMillis?.() ?? 0;
@@ -388,5 +469,91 @@ export async function fetchSharedBrief(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+/* ---------- Public Community Reviews (Zero PII) ---------- */
+
+export function subscribeToPublicReviews(
+  onData: (reviews: PublicReviewRecord[]) => void,
+  onError?: (err: Error) => void
+) {
+  const path = 'publicReviews';
+  const q = query(
+    collection(db, path),
+    where('rating', '>=', 1),
+    where('rating', '<=', 5),
+    limit(40)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const records: PublicReviewRecord[] = snapshot.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<PublicReviewRecord, 'id'>),
+      }));
+      records.sort((a, b) => {
+        const aMs = a.createdAt?.toMillis?.() ?? 0;
+        const bMs = b.createdAt?.toMillis?.() ?? 0;
+        return bMs - aMs;
+      });
+      onData(records);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+}
+
+export async function createPublicReview(input: {
+  authorName: string;
+  authorRole: ReviewerRole;
+  rating: number;
+  comment: string;
+}): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Sign in with Google to post a public review.');
+
+  const reviewId = generateSafeId('rev');
+  const path = `publicReviews/${reviewId}`;
+
+  const cleanComment = clampString(input.comment, 600);
+  if (cleanComment.length < 8) {
+    throw new Error('Please write at least 8 characters for your review.');
+  }
+
+  const payload = {
+    authorId: uid,
+    authorName: clampString(input.authorName || 'Anonymous User', 60) || 'Anonymous User',
+    authorRole: REVIEWER_ROLES.includes(input.authorRole)
+      ? input.authorRole
+      : ('Freelancer' as ReviewerRole),
+    rating: Math.min(5, Math.max(1, Math.round(input.rating))),
+    comment: cleanComment,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'publicReviews', reviewId), payload);
+    return reviewId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deletePublicReview(reviewId: string): Promise<void> {
+  if (!SAFE_ID_REGEX.test(reviewId)) throw new Error('Invalid review ID.');
+  const path = `publicReviews/${reviewId}`;
+  try {
+    await deleteDoc(doc(db, 'publicReviews', reviewId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

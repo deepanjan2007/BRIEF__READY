@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { ScrollProgressBar } from './ScrollPrimitives';
+import type { UiStrings } from '../lib/i18n';
 
 interface NavbarProps {
   onStartReview: () => void;
+  t: UiStrings;
 }
 
-export function Navbar({ onStartReview }: NavbarProps) {
+export function Navbar({ onStartReview, t }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
+    const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -19,20 +21,20 @@ export function Navbar({ onStartReview }: NavbarProps) {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 border-b-2 border-[#101a2c] bg-[#2447f5] text-white transition-shadow duration-200 ${
-          scrolled ? 'shadow-[0_6px_20px_-10px_rgba(16,26,44,0.45)]' : ''
+        className={`sticky top-0 z-50 border-b border-slate-200/90 bg-white/92 text-slate-900 backdrop-blur-md transition-shadow duration-200 ${
+          scrolled ? 'shadow-[0_6px_24px_-14px_rgba(15,23,42,0.18)]' : ''
         }`}
       >
-        <div className="mx-auto flex h-[62px] max-w-[1180px] items-center justify-between gap-8 px-5 sm:px-8">
+        <div className="mx-auto flex h-[64px] max-w-[1180px] items-center justify-between gap-8 px-5 sm:px-8">
           {/* Zone 1: Single-line brand lockup */}
           <a
             href="#top"
-            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight text-white"
+            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[1.06rem] font-bold tracking-[-0.02em] text-slate-950"
           >
             <motion.span
-              whileHover={{ rotate: -8, scale: 1.06 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 border-[#101a2c] bg-[#ffe14d] text-base font-extrabold text-[#101a2c]"
+              whileHover={{ scale: 1.04 }}
+              transition={{ duration: 0.16 }}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0f172a] text-sm font-bold text-white"
               aria-hidden="true"
             >
               B
@@ -43,31 +45,37 @@ export function Navbar({ onStartReview }: NavbarProps) {
           {/* Zone 2: Clean single-line navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 text-sm font-medium text-[#dbe3ff] md:flex"
+            className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex"
           >
             <a
               href="#how-it-works"
-              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-white hover:underline hover:decoration-[#ffe14d] hover:decoration-2 hover:underline-offset-4"
+              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-slate-950"
             >
-              How it works
+              {t.navHowItWorks}
             </a>
             <a
               href="#before-after"
-              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-white hover:underline hover:decoration-[#ffe14d] hover:decoration-2 hover:underline-offset-4"
+              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-slate-950"
             >
-              Before &amp; after
+              {t.navBeforeAfter}
             </a>
             <a
               href="#app"
-              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-white hover:underline hover:decoration-[#ffe14d] hover:decoration-2 hover:underline-offset-4"
+              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-slate-950"
             >
-              Review tool
+              {t.navReviewTool}
             </a>
             <a
               href="#saved-briefs"
-              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-white hover:underline hover:decoration-[#ffe14d] hover:decoration-2 hover:underline-offset-4"
+              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-slate-950"
             >
-              Saved briefs
+              {t.navSavedBriefs}
+            </a>
+            <a
+              href="#reviews"
+              className="shrink-0 whitespace-nowrap py-1 transition-colors hover:text-slate-950"
+            >
+              {t.navReviews}
             </a>
           </nav>
 
@@ -76,9 +84,9 @@ export function Navbar({ onStartReview }: NavbarProps) {
             <button
               type="button"
               onClick={onStartReview}
-              className="sticker-btn shrink-0 cursor-pointer whitespace-nowrap rounded-[10px] bg-[#ffe14d] px-4 py-2 text-sm font-bold text-[#101a2c]"
+              className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1e293b]"
             >
-              Review a request
+              {t.navPrimaryCta}
             </button>
           </div>
         </div>

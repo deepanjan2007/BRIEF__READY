@@ -28,19 +28,19 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#f2f4f8] p-6 text-[#101a2c]">
-          <div className="sticker-card max-w-lg rounded-[16px] bg-white p-7">
-            <h1 className="text-2xl font-bold tracking-tight">
+        <div className="flex min-h-screen items-center justify-center bg-[#f8f9fb] p-6 text-slate-900">
+          <div className="sticker-card max-w-lg rounded-xl bg-white p-7">
+            <h1 className="text-xl font-bold tracking-tight text-slate-950">
               Something went wrong
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#526077]">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
               BriefReady ran into a cloud sync or rendering issue. You can reload
               to continue working safely.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="sticker-btn mt-5 cursor-pointer rounded-[10px] bg-[#ffe14d] px-5 py-2.5 text-sm font-bold text-[#101a2c]"
+              className="mt-5 cursor-pointer rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"
             >
               Reload BriefReady
             </button>

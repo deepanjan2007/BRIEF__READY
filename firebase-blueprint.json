@@ -202,6 +202,54 @@
         "missingCount",
         "createdAt"
       ]
+    },
+    "PublicReview": {
+      "title": "PublicReview",
+      "description": "Public community opinion and star review posted by a verified user with zero PII.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the reviewer."
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "description": "Public display name chosen by the reviewer."
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["Freelancer", "Agency", "Developer", "Client", "Hackathon Judge", "Student"],
+          "description": "Role of the reviewer."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 600,
+          "minLength": 8,
+          "description": "Public review text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "authorRole",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -212,6 +260,10 @@
     "/sharedBriefs/{shareId}": {
       "schema": { "$ref": "#/entities/SharedBrief" },
       "description": "Read-only shareable brief snapshots accessible individually by ID, created and revoked only by the owning user."
+    },
+    "/publicReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/PublicReview" },
+      "description": "Public community reviews and ratings with zero PII."
     }
   }
 }

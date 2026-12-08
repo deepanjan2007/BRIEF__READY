@@ -6,10 +6,17 @@ import {
   Copy,
   Download,
   FileCode2,
+  FileText,
+  Globe,
+  ImagePlus,
+  Languages,
   Lock,
   PencilLine,
+  Play,
   RotateCcw,
+  ScanText,
   Trash2,
+  Type,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -28,18 +35,27 @@ import {
   analyzeViaBackend,
   createBriefInCloud,
   exportViaBackend,
+  extractTextViaOcr,
+  translateDocumentViaBackend,
   updateBriefContentInCloud,
   type SavedBriefRecord,
 } from '../lib/briefService';
+import { LANGUAGES, type LangCode, type UiStrings } from '../lib/i18n';
+import { AUTO_DEMO_STEPS, AutoDemoBar } from './AutoDemoBar';
 import { Reveal } from './ScrollPrimitives';
 
 type FilterKey = 'all' | FindingStatus;
 type TabKey = keyof GeneratedDocs;
+type InputMode = 'text' | 'ocr';
 
 interface BriefAnalyzerProps {
   user: User | null;
+  lang: LangCode;
+  onLangChange: (code: LangCode) => void;
+  t: UiStrings;
   onSignIn: () => Promise<void>;
   externalSampleSignal: { index: number; nonce: number } | null;
+  autoDemoSignal: { nonce: number } | null;
   loadedBrief: SavedBriefRecord | null;
   onActiveBriefChange: (briefId: string | null) => void;
   onNotify: (msg: string) => void;
@@ -80,12 +96,12 @@ function spawnConfetti() {
     return;
   }
   const cols = [
-    '#ffe14d',
-    '#7be8a4',
-    '#ff7ab8',
-    '#4cc9f0',
-    '#a78bfa',
-    '#ff9f43',
+    '#1d4ed8',
+    '#10b981',
+    '#f59e0b',
+    '#0f172a',
+    '#3b82f6',
+    '#64748b',
   ];
   for (let i = 0; i < 48; i++) {
     const piece = document.createElement('i');
@@ -139,13 +155,29 @@ function AnimatedScore({ value }: { value: number }) {
 
 export function BriefAnalyzer({
   user,
+  lang,
+  onLangChange,
+  t,
   onSignIn,
   externalSampleSignal,
+  autoDemoSignal,
   loadedBrief,
   onActiveBriefChange,
   onNotify,
 }: BriefAnalyzerProps) {
+  const [inputMode, setInputMode] = useState<InputMode>('text');
   const [inputText, setInputText] = useState('');
+  const [ocrFile, setOcrFile] = useState<File | null>(null);
+  const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrDragActive, setOcrDragActive] = useState(false);
+  const [translating, setTranslating] = useState(false);
+
+  const [demoActive, setDemoActive] = useState(false);
+  const [demoStep, setDemoStep] = useState(0);
+  const [demoPaused, setDemoPaused] = useState(false);
+  const [demoRunKey, setDemoRunKey] = useState(0);
+
   const [analyzedText, setAnalyzedText] = useState('');
   const [briefTitle, setBriefTitle] = useState('');
   const [clientName, setClientName] = useState('');
@@ -169,9 +201,20 @@ export function BriefAnalyzer({
   const [savingCloud, setSavingCloud] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputPanelRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const outputStudioRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const markRefs = useRef<Record<string, HTMLElement[]>>({});
+
+  useEffect(() => {
+    return () => {
+      if (ocrPreviewUrl) {
+        URL.revokeObjectURL(ocrPreviewUrl);
+      }
+    };
+  }, [ocrPreviewUrl]);
 
   const wordCount = useMemo(() => {
     const trimmed = inputText.trim();
@@ -289,7 +332,9 @@ export function BriefAnalyzer({
   // Listen for sample load triggers from Hero or Before/After section
   useEffect(() => {
     if (!externalSampleSignal) return;
+    setDemoActive(false);
     const sample = SAMPLES[externalSampleSignal.index] ?? SAMPLES[0];
+    setInputMode('text');
     setInputText(sample.text);
     setActiveBriefId(null);
     setActiveBriefLocked(false);
@@ -298,9 +343,216 @@ export function BriefAnalyzer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalSampleSignal]);
 
+  // Listen for external Watch Auto Demo button triggers
+  const startAutoDemo = () => {
+    setDemoActive(true);
+    setDemoStep(0);
+    setDemoPaused(false);
+    setDemoRunKey((k) => k + 1);
+  };
+
+  useEffect(() => {
+    if (!autoDemoSignal) return;
+    startAutoDemo();
+  }, [autoDemoSignal]);
+
+  // Automated 6-step live walkthrough engine
+  useEffect(() => {
+    if (!demoActive) return;
+
+    let cancelled = false;
+    const timers: number[] = [];
+    const intervals: number[] = [];
+    const demoText = SAMPLES[0].text;
+
+    const schedule = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        if (!cancelled) fn();
+      }, ms);
+      timers.push(id);
+    };
+
+    const ensureAnalyzed = () => {
+      const computed = analyzeBrief(demoText);
+      const baseDocs = buildDocuments(computed, demoText, {});
+      setInputMode('text');
+      setInputText(demoText);
+      setAnalyzedText(demoText);
+      setFindings(computed);
+      setBriefTitle('Sunrise Bakery Website Redesign');
+      setClientName('Sunrise Bakery');
+      setActiveBriefId(null);
+      setActiveBriefLocked(false);
+      onActiveBriefChange(null);
+      return { computed, baseDocs };
+    };
+
+    if (demoStep === 0) {
+      // Step 1: Smoothly scroll to input and type the raw bakery request
+      setInputMode('text');
+      setFindings([]);
+      setOverrides({});
+      setAnalyzedText('');
+      setEditingId(null);
+      setFilter('all');
+      setActiveTab('brief');
+      setActiveBriefId(null);
+      setActiveBriefLocked(false);
+      onActiveBriefChange(null);
+      setInputText('');
+
+      schedule(() => {
+        inputPanelRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 60);
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReduced) {
+        setInputText(demoText);
+        if (!demoPaused) {
+          schedule(() => setDemoStep(1), 2200);
+        }
+      } else {
+        let cursor = 0;
+        const iv = window.setInterval(() => {
+          if (cancelled) return;
+          cursor = Math.min(demoText.length, cursor + 4);
+          setInputText(demoText.slice(0, cursor));
+          if (cursor >= demoText.length) {
+            window.clearInterval(iv);
+            if (!demoPaused) {
+              schedule(() => setDemoStep(1), 1500);
+            }
+          }
+        }, 26);
+        intervals.push(iv);
+      }
+    } else if (demoStep === 1) {
+      // Step 2: Run real backend analysis and reveal Readiness Score + 10 checkpoints
+      setInputMode('text');
+      setInputText(demoText);
+      setOverrides({});
+      setFilter('all');
+      setActiveTab('brief');
+      void (async () => {
+        setAnalyzing(true);
+        try {
+          const result = await analyzeViaBackend(demoText, {});
+          if (cancelled) return;
+          setAnalyzedText(demoText);
+          setFindings(result.findings);
+          setDocs(result.docs);
+          setBriefTitle('Sunrise Bakery Website Redesign');
+          setClientName('Sunrise Bakery');
+          setCelebratedThisRun(false);
+          schedule(() => {
+            resultsRef.current?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          }, 80);
+          if (!demoPaused) {
+            schedule(() => setDemoStep(2), 3800);
+          }
+        } finally {
+          if (!cancelled) setAnalyzing(false);
+        }
+      })();
+    } else if (demoStep === 2) {
+      // Step 3: Filter to Unclear findings and flash highlighted vague words
+      const { computed, baseDocs } = ensureAnalyzed();
+      setOverrides({});
+      setDocs(baseDocs);
+      setFilter('unclear');
+      schedule(() => {
+        resultsRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 80);
+
+      const unclearIds = computed
+        .filter((f) => f.st === 'unclear' && f.ev && f.ev.length > 0)
+        .map((f) => f.id);
+
+      if (unclearIds[0]) {
+        schedule(() => triggerFlash(unclearIds[0]), 450);
+      }
+      if (unclearIds[1]) {
+        schedule(() => triggerFlash(unclearIds[1]), 1950);
+      }
+      if (!demoPaused) {
+        schedule(() => setDemoStep(3), 4200);
+      }
+    } else if (demoStep === 3) {
+      // Step 4: Fill missing answers inline and watch readiness score + brief jump live
+      const { computed } = ensureAnalyzed();
+      setFilter('all');
+      const firstOverride: Record<string, string> = {
+        deadline: 'December 20, 2026',
+      };
+      const secondOverride: Record<string, string> = {
+        deadline: 'December 20, 2026',
+        budget: '$1,800 fixed budget',
+      };
+      schedule(() => {
+        setOverrides(firstOverride);
+        setDocs(buildDocuments(computed, demoText, firstOverride));
+        triggerFlash('deadline');
+      }, 500);
+      schedule(() => {
+        setOverrides(secondOverride);
+        setDocs(buildDocuments(computed, demoText, secondOverride));
+        triggerFlash('budget');
+      }, 1900);
+      if (!demoPaused) {
+        schedule(() => setDemoStep(4), 4200);
+      }
+    } else if (demoStep === 4) {
+      // Step 5: Scroll to Output Studio and cycle across Draft brief -> Checklist -> Client questions
+      const { computed } = ensureAnalyzed();
+      const resolvedOverrides: Record<string, string> = {
+        deadline: 'December 20, 2026',
+        budget: '$1,800 fixed budget',
+      };
+      setOverrides(resolvedOverrides);
+      setDocs(buildDocuments(computed, demoText, resolvedOverrides));
+      setActiveTab('brief');
+
+      schedule(() => {
+        outputStudioRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 100);
+
+      schedule(() => setActiveTab('list'), 1800);
+      schedule(() => setActiveTab('ask'), 3600);
+      if (!demoPaused) {
+        schedule(() => setDemoStep(5), 5400);
+      }
+    } else if (demoStep === 5) {
+      // Step 6: Demo finished — keep interactive workspace ready
+      onNotify('Auto demo complete — edit anything or paste your own request');
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+      intervals.forEach((id) => window.clearInterval(id));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoActive, demoStep, demoPaused, demoRunKey]);
+
   const handleLoadSample = (idx: number) => {
     const sample = SAMPLES[idx];
     if (!sample) return;
+    setInputMode('text');
     setInputText(sample.text);
     setActiveBriefId(null);
     setActiveBriefLocked(false);
@@ -308,11 +560,82 @@ export function BriefAnalyzer({
     void runAnalysis(sample.text, true);
   };
 
+  const handleSelectOcrFile = (file: File | null) => {
+    if (!file) return;
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      onNotify('Please choose a PNG, JPG, WEBP, or GIF screenshot.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      onNotify('Image exceeds 4 MB limit. Please upload a smaller screenshot.');
+      return;
+    }
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+    }
+    setOcrFile(file);
+    setOcrPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRunOcr = async () => {
+    if (!ocrFile) {
+      onNotify('Choose or drop an image first.');
+      return;
+    }
+    setOcrLoading(true);
+    try {
+      const { extractedText } = await extractTextViaOcr(ocrFile);
+      setInputText(extractedText);
+      setInputMode('text');
+      setActiveBriefId(null);
+      setActiveBriefLocked(false);
+      onActiveBriefChange(null);
+      onNotify('Text extracted via OCR — running brief audit');
+      await runAnalysis(extractedText, true);
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Could not extract text from image.'
+      );
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
+  const handleTranslateActiveTab = async () => {
+    if (activeBriefLocked) return;
+    const currentText = docs[activeTab];
+    if (!currentText.trim()) return;
+    setTranslating(true);
+    try {
+      const translated = await translateDocumentViaBackend(currentText, lang);
+      setDocs((prev) => ({
+        ...prev,
+        [activeTab]: translated,
+      }));
+      const langMeta = LANGUAGES.find((l) => l.code === lang);
+      onNotify(`Translated tab into ${langMeta?.englishName || lang}`);
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Translation failed. Try again.'
+      );
+    } finally {
+      setTranslating(false);
+    }
+  };
+
   const handleClear = () => {
     setInputText('');
     setAnalyzedText('');
     setBriefTitle('');
     setClientName('');
+    setOcrFile(null);
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+      setOcrPreviewUrl(null);
+    }
     setActiveBriefId(null);
     setActiveBriefLocked(false);
     onActiveBriefChange(null);
@@ -463,69 +786,239 @@ export function BriefAnalyzer({
       id="app"
       className="mx-auto max-w-[1180px] scroll-mt-20 px-5 pb-16 sm:px-8"
     >
-      <Reveal direction="up" className="mb-6 max-w-2xl">
-        <p className="text-sm font-semibold text-[#2447f5]">
-          03. Interactive brief studio
-        </p>
-        <h2 className="mt-1.5 text-balance text-[clamp(1.75rem,3.4vw,2.6rem)] font-bold leading-[1.1] tracking-[-0.03em] text-[#101a2c]">
-          Paste a client request and test it{' '}
-          <span
-            className="heading-mark"
-            style={{ ['--mark-color' as string]: '#ff7ab8' }}
-          >
-            right now
-          </span>
-        </h2>
+      <Reveal
+        direction="up"
+        className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+      >
+        <div className="max-w-2xl">
+          <p className="text-sm font-semibold text-[#1d4ed8]">
+            {t.studioKicker}
+          </p>
+          <h2 className="mt-1.5 text-balance text-[clamp(1.75rem,3.2vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.03em] text-slate-950">
+            {t.studioTitlePrefix}{' '}
+            <span className="heading-mark">{t.studioTitleHighlight}</span>
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={startAutoDemo}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-2 self-start whitespace-nowrap rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:border-slate-300 hover:bg-slate-50 sm:self-end"
+        >
+          <Play
+            className="h-3.5 w-3.5 fill-current text-[#1d4ed8]"
+            aria-hidden="true"
+          />
+          <span>{t.watchAutoDemo}</span>
+        </button>
       </Reveal>
 
-      {/* Input Panel */}
+      {/* Input Panel (Text + Image OCR + Language selector) */}
       <Reveal direction="up" delay={0.05}>
         <div
-          className="sticker-card rounded-[16px] bg-white p-5 sm:p-7"
-          style={{ ['--shadow-accent' as string]: '#ff7ab8' }}
+          ref={inputPanelRef}
+          className={`sticker-card rounded-xl bg-white p-5 transition-shadow sm:p-7 ${
+            demoActive && demoStep === 0 ? 'ring-2 ring-[#2563eb]/40' : ''
+          }`}
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <label htmlFor="req" className="text-xl font-bold text-[#101a2c]">
-              <span
-                className="heading-mark"
-                style={{ ['--mark-color' as string]: '#ff7ab8' }}
-              >
-                Client request
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label
+              htmlFor="req"
+              className="text-lg font-semibold tracking-tight text-slate-950"
+            >
+              {t.clientRequestLabel}
             </label>
-            <span className="text-xs font-medium text-[#526077]">
-              Tip: Press Ctrl + Enter to analyze via backend API
-            </span>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Text vs OCR Mode Switcher */}
+              <div
+                role="tablist"
+                aria-label="Choose input method"
+                className="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === 'text'}
+                  onClick={() => setInputMode('text')}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${
+                    inputMode === 'text'
+                      ? 'bg-white font-semibold text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  <Type className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.modeText}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === 'ocr'}
+                  onClick={() => setInputMode('ocr')}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${
+                    inputMode === 'ocr'
+                      ? 'bg-white font-semibold text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  <ScanText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.modeOcr}</span>
+                </button>
+              </div>
+
+              {/* Studio Language Selector */}
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700">
+                <Globe
+                  className="h-3.5 w-3.5 text-slate-400"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">{t.languageLabel}</span>
+                <select
+                  aria-label={t.languageLabel}
+                  value={lang}
+                  onChange={(e) => onLangChange(e.target.value as LangCode)}
+                  className="cursor-pointer bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
+                >
+                  {LANGUAGES.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeLabel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
 
-          <textarea
-            ref={textareaRef}
-            id="req"
-            rows={5}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void runAnalysis();
-              }
-            }}
-            placeholder="Paste an email, WhatsApp message or rough project notes here…"
-            className="mt-3.5 w-full resize-y rounded-[10px] border-2 border-[#101a2c] bg-[#fbfcfe] px-4 py-3.5 font-[var(--font-serif)] text-[1.12rem] leading-[1.7] text-[#101a2c] placeholder:text-[#526077]/70 focus:border-[#2447f5] focus:shadow-[0_0_0_3px_rgba(36,71,245,0.18)] focus:outline-none"
-          />
+          {inputMode === 'text' ? (
+            <>
+              <div className="mt-2 text-xs text-slate-500">
+                {t.shortcutHint}
+              </div>
+              <textarea
+                ref={textareaRef}
+                id="req"
+                rows={5}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    void runAnalysis();
+                  }
+                }}
+                placeholder={t.placeholder}
+                className="mt-2.5 w-full resize-y rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3.5 font-[var(--font-serif)] text-[1.08rem] leading-[1.7] text-slate-900 placeholder:text-slate-400 focus:border-[#2563eb] focus:bg-white focus:ring-3 focus:ring-[#2563eb]/12 focus:outline-none"
+              />
+            </>
+          ) : (
+            <div className="mt-3.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) =>
+                  handleSelectOcrFile(e.target.files?.[0] ?? null)
+                }
+              />
+
+              {!ocrFile ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setOcrDragActive(true);
+                  }}
+                  onDragLeave={() => setOcrDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setOcrDragActive(false);
+                    handleSelectOcrFile(e.dataTransfer.files?.[0] ?? null);
+                  }}
+                  className={`flex min-h-[175px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-8 text-center transition-colors ${
+                    ocrDragActive
+                      ? 'border-[#2563eb] bg-[#eff6ff]'
+                      : 'border-slate-300 bg-slate-50/60 hover:border-slate-400 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 bg-white text-[#1d4ed8] shadow-xs">
+                    <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-slate-900 sm:text-base">
+                    {t.ocrDropTitle}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                    {t.ocrDropSubtitle}
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                    {ocrPreviewUrl && (
+                      <img
+                        src={ocrPreviewUrl}
+                        alt="Uploaded client screenshot preview"
+                        className="max-h-48 w-full rounded-lg border border-slate-200 bg-white object-contain sm:w-56"
+                      />
+                    )}
+                    <div className="flex-1 space-y-3 text-left">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {ocrFile.name}
+                        </p>
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {Math.max(1, Math.round(ocrFile.size / 1024))} KB ·{' '}
+                          {ocrFile.type}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={ocrLoading}
+                          onClick={() => void handleRunOcr()}
+                          className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1e40af] disabled:opacity-65"
+                        >
+                          <ScanText className="h-4 w-4" aria-hidden="true" />
+                          <span>
+                            {ocrLoading ? t.ocrExtracting : t.ocrExtractBtn}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ocrLoading}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="cursor-pointer whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          {t.ocrReplaceImage}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-sm font-medium text-[#526077]">
-                Samples:
+              <span className="mr-1 text-xs font-medium text-slate-500">
+                {t.samplesLabel}
               </span>
               {SAMPLES.map((sample, idx) => (
                 <button
                   key={sample.id}
                   type="button"
                   onClick={() => handleLoadSample(idx)}
-                  style={{ backgroundColor: sample.accent }}
-                  className="cursor-pointer whitespace-nowrap rounded-full border-2 border-[#101a2c] px-3.5 py-1.5 text-xs font-bold text-[#101a2c] transition-transform duration-150 hover:-translate-y-0.5 sm:text-sm"
+                  className="cursor-pointer whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950"
                 >
                   {sample.label}
                 </button>
@@ -533,25 +1026,27 @@ export function BriefAnalyzer({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="mr-1 text-sm font-medium text-[#526077] tabular-nums">
+              <span className="mr-1 text-xs font-medium text-slate-500 tabular-nums">
                 {wordCount} {wordCount === 1 ? 'word' : 'words'}
               </span>
               <button
                 type="button"
                 onClick={handleClear}
-                className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-white px-4 py-2 text-sm font-bold text-[#101a2c] hover:bg-[#ffe14d]"
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>Clear</span>
+                <span>{t.clearBtn}</span>
               </button>
-              <button
-                type="button"
-                disabled={analyzing}
-                onClick={() => void runAnalysis()}
-                className="sticker-btn cursor-pointer whitespace-nowrap rounded-[10px] bg-[#2447f5] px-5 py-2 text-sm font-bold text-white hover:bg-[#1a37c9] disabled:opacity-65"
-              >
-                {analyzing ? 'Analyzing…' : 'Review request'}
-              </button>
+              {inputMode === 'text' && (
+                <button
+                  type="button"
+                  disabled={analyzing}
+                  onClick={() => void runAnalysis()}
+                  className="cursor-pointer whitespace-nowrap rounded-lg bg-[#1d4ed8] px-5 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1e40af] disabled:opacity-65"
+                >
+                  {analyzing ? t.analyzingBtn : t.reviewBtn}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -563,30 +1058,27 @@ export function BriefAnalyzer({
           {findings.length > 0 && (
             <motion.div
               key="results-workspace"
-              initial={{ opacity: 0, y: 28 }}
+              initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.52, ease: EASE_OUT }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.45, ease: EASE_OUT }}
               className="mt-6 grid gap-6"
             >
               {/* Readiness Score Summary Panel */}
-              <div
-                className="sticker-card rounded-[16px] bg-white p-5 sm:p-7"
-                style={{ ['--shadow-accent' as string]: '#ffe14d' }}
-              >
+              <div className="sticker-card rounded-xl bg-white p-5 sm:p-7">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#526077]">
-                    Brief readiness
+                  <span className="text-xs font-semibold text-slate-500">
+                    {t.readinessLabel}
                   </span>
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
                     {activeBriefLocked && (
-                      <span className="inline-flex items-center gap-1 text-[#14532d]">
+                      <span className="inline-flex items-center gap-1 text-emerald-700">
                         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Approved &amp; locked</span>
                       </span>
                     )}
                     {Object.keys(overrides).length > 0 && (
-                      <span className="text-[#14532d]">
+                      <span className="text-emerald-700">
                         Includes {Object.keys(overrides).length} live follow-up{' '}
                         {Object.keys(overrides).length === 1
                           ? 'answer'
@@ -596,19 +1088,16 @@ export function BriefAnalyzer({
                   </div>
                 </div>
 
-                <h3 className="mt-1 text-[clamp(1.6rem,3.6vw,2.35rem)] font-bold leading-tight tracking-tight text-[#101a2c]">
-                  <span
-                    className="heading-mark"
-                    style={{ ['--mark-color' as string]: '#ffe14d' }}
-                  >
-                    <AnimatedScore value={readiness.score} />%:{' '}
+                <h3 className="mt-1.5 text-[clamp(1.5rem,3vw,2.15rem)] font-bold leading-tight tracking-tight text-slate-950">
+                  <AnimatedScore value={readiness.score} />%:{' '}
+                  <span className="font-semibold text-slate-700">
                     {readiness.verdict}
                   </span>
                 </h3>
 
                 {/* Animated Segmented Meter */}
                 <div
-                  className="my-4 flex h-7 gap-1 rounded-full border-2 border-[#101a2c] bg-white p-1"
+                  className="my-4 flex h-3.5 gap-1 overflow-hidden rounded-full bg-slate-100 p-0.5"
                   role="img"
                   aria-label={`Readiness meter: ${readiness.confirmed} confirmed, ${readiness.unclear} unclear, ${readiness.missing} missing`}
                 >
@@ -616,43 +1105,43 @@ export function BriefAnalyzer({
                     initial={{ flexGrow: 0 }}
                     animate={{ flexGrow: readiness.confirmed }}
                     transition={{ duration: 0.72, ease: EASE_OUT }}
-                    className="h-full rounded-full bg-[#7be8a4]"
+                    className="h-full rounded-full bg-emerald-500"
                     style={{ flexBasis: 0 }}
                   />
                   <motion.div
                     initial={{ flexGrow: 0 }}
                     animate={{ flexGrow: readiness.unclear }}
                     transition={{ duration: 0.72, delay: 0.06, ease: EASE_OUT }}
-                    className="h-full rounded-full bg-[#ffe14d]"
+                    className="h-full rounded-full bg-amber-400"
                     style={{ flexBasis: 0 }}
                   />
                   <motion.div
                     initial={{ flexGrow: 0 }}
                     animate={{ flexGrow: readiness.missing }}
                     transition={{ duration: 0.72, delay: 0.12, ease: EASE_OUT }}
-                    className="h-full rounded-full bg-[#ff6b6b]"
+                    className="h-full rounded-full bg-rose-500"
                     style={{ flexBasis: 0 }}
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium">
-                  <span className="text-[#14532d]">
-                    <strong className="mr-1 text-xl font-extrabold tabular-nums">
+                  <span className="text-emerald-700">
+                    <strong className="mr-1 text-lg font-bold tabular-nums">
                       {readiness.confirmed}
                     </strong>
-                    confirmed
+                    {t.confirmed.toLowerCase()}
                   </span>
-                  <span className="text-[#713f12]">
-                    <strong className="mr-1 text-xl font-extrabold tabular-nums">
+                  <span className="text-amber-700">
+                    <strong className="mr-1 text-lg font-bold tabular-nums">
                       {readiness.unclear}
                     </strong>
-                    unclear
+                    {t.unclear.toLowerCase()}
                   </span>
-                  <span className="text-[#991b1b]">
-                    <strong className="mr-1 text-xl font-extrabold tabular-nums">
+                  <span className="text-rose-700">
+                    <strong className="mr-1 text-lg font-bold tabular-nums">
                       {readiness.missing}
                     </strong>
-                    missing
+                    {t.missing.toLowerCase()}
                   </span>
                 </div>
               </div>
@@ -660,24 +1149,15 @@ export function BriefAnalyzer({
               {/* Two-Column Synchronized Original Quote + Audit Findings */}
               <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[5fr_6fr]">
                 {/* Left: Original Request with Clickable Highlights */}
-                <div
-                  className="sticker-card ruled-paper rounded-[16px] p-5 sm:p-7"
-                  style={{ ['--shadow-accent' as string]: '#4cc9f0' }}
-                >
-                  <h3 className="text-lg font-bold text-[#101a2c]">
-                    <span
-                      className="heading-mark"
-                      style={{ ['--mark-color' as string]: '#4cc9f0' }}
-                    >
-                      Original request
-                    </span>
+                <div className="sticker-card ruled-paper rounded-xl p-5 sm:p-7">
+                  <h3 className="text-base font-semibold text-slate-950">
+                    {t.originalRequestTitle}
                   </h3>
-                  <p className="mt-1.5 text-sm text-[#526077]">
-                    Highlights show where each point comes from. Tap any
-                    highlighted phrase to jump to its audit note.
+                  <p className="mt-1 text-sm text-slate-500">
+                    {t.originalRequestSub}
                   </p>
 
-                  <div className="mt-4 whitespace-pre-wrap font-[var(--font-serif)] text-[1.16rem] leading-[34px] text-[#101a2c]">
+                  <div className="mt-4 whitespace-pre-wrap font-[var(--font-serif)] text-[1.12rem] leading-[34px] text-slate-900">
                     {highlightSegments.map((seg, idx) => {
                       if (!seg.findingId || !seg.status) {
                         return (
@@ -698,8 +1178,10 @@ export function BriefAnalyzer({
                           }}
                           onClick={() => jumpToCard(seg.findingId!)}
                           title="Click to jump to review finding"
-                          className={`mx-0.5 cursor-pointer rounded-[3px] px-1 py-0.5 text-[#101a2c] shadow-[0_0_0_2px_#101a2c] transition-opacity hover:opacity-85 ${
-                            seg.status === 'c' ? 'bg-[#7be8a4]' : 'bg-[#ffe14d]'
+                          className={`mx-0.5 cursor-pointer rounded px-1 py-0.5 text-slate-950 transition-colors hover:opacity-85 ${
+                            seg.status === 'c'
+                              ? 'border-b-2 border-emerald-500 bg-emerald-100/90'
+                              : 'border-b-2 border-amber-400 bg-amber-100/90'
                           } ${isFlashed ? 'flash-hit' : ''}`}
                         >
                           {seg.text}
@@ -710,21 +1192,13 @@ export function BriefAnalyzer({
                 </div>
 
                 {/* Right: Review List with Animated Filtering & Live Answer Resolver */}
-                <div
-                  className="sticker-card rounded-[16px] bg-white p-5 sm:p-7"
-                  style={{ ['--shadow-accent' as string]: '#7be8a4' }}
-                >
+                <div className="sticker-card rounded-xl bg-white p-5 sm:p-7">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-lg font-bold text-[#101a2c]">
-                      <span
-                        className="heading-mark"
-                        style={{ ['--mark-color' as string]: '#7be8a4' }}
-                      >
-                        Review findings
-                      </span>
+                    <h3 className="text-base font-semibold text-slate-950">
+                      {t.reviewFindingsTitle}
                     </h3>
-                    <span className="text-xs text-[#526077]">
-                      Resolve gaps inline to update your brief live
+                    <span className="text-xs text-slate-500">
+                      {t.reviewFindingsSub}
                     </span>
                   </div>
 
@@ -732,27 +1206,27 @@ export function BriefAnalyzer({
                   <div
                     role="group"
                     aria-label="Filter findings by status"
-                    className="my-3.5 flex flex-wrap gap-2"
+                    className="my-3.5 inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1"
                   >
                     {(
                       [
-                        ['all', 'All', findings.length, '#ffffff'],
-                        ['confirmed', 'Confirmed', readiness.confirmed, '#7be8a4'],
-                        ['unclear', 'Unclear', readiness.unclear, '#ffe14d'],
-                        ['missing', 'Missing', readiness.missing, '#ff6b6b'],
+                        ['all', t.filterAll, findings.length],
+                        ['confirmed', t.confirmed, readiness.confirmed],
+                        ['unclear', t.unclear, readiness.unclear],
+                        ['missing', t.missing, readiness.missing],
                       ] as const
-                    ).map(([key, label, count, bg]) => {
+                    ).map(([key, label, count]) => {
                       const active = filter === key;
                       return (
                         <button
                           key={key}
                           type="button"
                           onClick={() => setFilter(key)}
-                          style={{
-                            backgroundColor: active ? '#101a2c' : bg,
-                            color: active ? '#ffffff' : '#101a2c',
-                          }}
-                          className="cursor-pointer whitespace-nowrap rounded-full border-2 border-[#101a2c] px-3 py-1 text-xs font-bold tabular-nums transition-transform duration-150 hover:-translate-y-0.5 sm:text-sm"
+                          className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
+                            active
+                              ? 'bg-white font-semibold text-slate-950 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-950'
+                          }`}
                         >
                           {label} ({count})
                         </button>
@@ -769,19 +1243,19 @@ export function BriefAnalyzer({
                         const isEditing = editingId === r.id;
                         const isFlashed = flashedId === r.id;
 
-                        const bgClass =
+                        const cardSurface =
                           effective === 'confirmed'
-                            ? 'bg-[#e9fbee]'
+                            ? 'border-emerald-200/90 bg-emerald-50/60'
                             : effective === 'unclear'
-                              ? 'bg-[#fff7cf]'
-                              : 'bg-[#ffe6e6]';
+                              ? 'border-amber-200/90 bg-amber-50/60'
+                              : 'border-rose-200/90 bg-rose-50/60';
 
                         const statusInk =
                           effective === 'confirmed'
-                            ? 'text-[#14532d]'
+                            ? 'text-emerald-800'
                             : effective === 'unclear'
-                              ? 'text-[#713f12]'
-                              : 'text-[#991b1b]';
+                              ? 'text-amber-800'
+                              : 'text-rose-800';
 
                         return (
                           <motion.article
@@ -790,56 +1264,56 @@ export function BriefAnalyzer({
                             ref={(el) => {
                               cardRefs.current[r.id] = el;
                             }}
-                            initial={{ opacity: 0, y: 12 }}
+                            initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.96 }}
-                            transition={{ duration: 0.28, ease: EASE_OUT }}
+                            exit={{ opacity: 0, scale: 0.98 }}
+                            transition={{ duration: 0.24, ease: EASE_OUT }}
                             onClick={() => {
                               if (r.ev && r.ev.length > 0 && !isEditing) {
                                 jumpToMark(r.id);
                               }
                             }}
-                            className={`rounded-[12px] border-2 border-[#101a2c] p-3.5 transition-transform duration-150 ${bgClass} ${
+                            className={`rounded-xl border p-3.5 transition-all duration-150 ${cardSurface} ${
                               r.ev && !isEditing
-                                ? 'cursor-pointer hover:translate-x-1'
+                                ? 'cursor-pointer hover:border-slate-300'
                                 : ''
                             } ${isFlashed ? 'flash-hit' : ''}`}
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <div className="flex flex-wrap items-baseline gap-2">
                                 <span
-                                  className={`text-xs font-extrabold ${statusInk}`}
+                                  className={`text-xs font-semibold ${statusInk}`}
                                 >
                                   {STATUS_LABELS[effective]}
                                 </span>
                                 <span
                                   aria-hidden="true"
-                                  className="text-[#526077]"
+                                  className="text-slate-400"
                                 >
                                   ·
                                 </span>
-                                <strong className="text-[0.98rem] font-bold text-[#101a2c]">
+                                <strong className="text-[0.95rem] font-semibold text-slate-950">
                                   {r.label}
                                 </strong>
                               </div>
 
                               {effective !== 'confirmed' && (
-                                <span className="text-xs font-medium text-[#526077]">
+                                <span className="text-xs font-medium text-slate-500">
                                   {PRIORITY_LABELS[r.pr]}
                                 </span>
                               )}
                             </div>
 
                             {r.ev && r.ev.length > 0 && (
-                              <p className="mt-1.5 font-[var(--font-serif)] text-[1.02rem] italic text-[#101a2c]">
+                              <p className="mt-1.5 font-[var(--font-serif)] text-[0.98rem] italic text-slate-800">
                                 “{r.ev.slice(0, 4).map((e) => e.x).join('” “')}”
                               </p>
                             )}
 
                             {manualValue && (
-                              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[#101a2c]/30 bg-white/80 px-2.5 py-1.5 text-sm text-[#101a2c]">
+                              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-sm text-slate-800">
                                 <span>
-                                  <strong className="text-[#14532d]">
+                                  <strong className="font-semibold text-emerald-800">
                                     Added answer:
                                   </strong>{' '}
                                   {manualValue}
@@ -852,7 +1326,7 @@ export function BriefAnalyzer({
                                       handleRemoveOverride(r.id);
                                     }}
                                     aria-label={`Remove added answer for ${r.label}`}
-                                    className="cursor-pointer rounded p-1 text-[#526077] hover:bg-[#101a2c]/10 hover:text-[#101a2c]"
+                                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
                                   >
                                     <X className="h-3.5 w-3.5" />
                                   </button>
@@ -861,14 +1335,14 @@ export function BriefAnalyzer({
                             )}
 
                             {r.why && !manualValue && (
-                              <p className="mt-1 text-sm text-[#526077]">
+                              <p className="mt-1 text-sm text-slate-600">
                                 {r.why}
                               </p>
                             )}
 
                             {effective !== 'confirmed' && (
                               <div className="mt-2 space-y-2">
-                                <p className="text-sm text-[#101a2c]/85">
+                                <p className="text-sm text-slate-700">
                                   <strong className={statusInk}>Ask:</strong>{' '}
                                   {r.q}
                                 </p>
@@ -882,13 +1356,13 @@ export function BriefAnalyzer({
                                         setEditingId(r.id);
                                         setDraftAnswer(overrides[r.id] || '');
                                       }}
-                                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#101a2c] bg-white px-2.5 py-1 text-xs font-bold text-[#101a2c] transition-colors hover:bg-[#ffe14d]"
+                                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50"
                                     >
                                       <PencilLine
                                         className="h-3.5 w-3.5"
                                         aria-hidden="true"
                                       />
-                                      <span>Fill answer</span>
+                                      <span>{t.fillAnswer}</span>
                                     </button>
                                   ) : (
                                     <div
@@ -912,12 +1386,12 @@ export function BriefAnalyzer({
                                         }}
                                         placeholder="Type confirmed detail (e.g. Dec 20, $1,200)…"
                                         autoFocus
-                                        className="min-w-[200px] flex-1 rounded-lg border-2 border-[#101a2c] bg-white px-3 py-1.5 text-sm text-[#101a2c] focus:border-[#2447f5] focus:outline-none"
+                                        className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-[#2563eb] focus:outline-none"
                                       />
                                       <button
                                         type="button"
                                         onClick={() => handleSaveOverride(r.id)}
-                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border-2 border-[#101a2c] bg-[#7be8a4] px-3 py-1.5 text-xs font-bold text-[#101a2c]"
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e293b]"
                                       >
                                         <Check className="h-3.5 w-3.5" />
                                         <span>Save</span>
@@ -925,7 +1399,7 @@ export function BriefAnalyzer({
                                       <button
                                         type="button"
                                         onClick={() => setEditingId(null)}
-                                        className="cursor-pointer rounded-lg border border-[#101a2c]/40 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#526077]"
+                                        className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                                       >
                                         Cancel
                                       </button>
@@ -943,24 +1417,21 @@ export function BriefAnalyzer({
 
               {/* Editable Output Studio + Cloud Save + Server Exports */}
               <div
-                className="sticker-card rounded-[16px] bg-white p-5 sm:p-7"
-                style={{ ['--shadow-accent' as string]: '#a78bfa' }}
+                ref={outputStudioRef}
+                className={`sticker-card scroll-mt-24 rounded-xl bg-white p-5 transition-shadow sm:p-7 ${
+                  demoActive && demoStep >= 4 ? 'ring-2 ring-[#2563eb]/40' : ''
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <h3 className="text-lg font-bold text-[#101a2c]">
-                    <span
-                      className="heading-mark"
-                      style={{ ['--mark-color' as string]: '#a78bfa' }}
-                    >
-                      Edit, save, export
-                    </span>
+                  <h3 className="text-base font-semibold text-slate-950">
+                    {t.editSaveExport}
                   </h3>
 
                   <button
                     type="button"
                     disabled={savingCloud || activeBriefLocked}
                     onClick={() => void handleSaveToCloud()}
-                    className="sticker-btn inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#7be8a4] px-4 py-2 text-sm font-bold text-[#101a2c] disabled:opacity-60"
+                    className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1e293b] disabled:opacity-60"
                   >
                     <CloudUpload className="h-4 w-4" aria-hidden="true" />
                     <span>
@@ -982,7 +1453,7 @@ export function BriefAnalyzer({
                   <div>
                     <label
                       htmlFor="brief-title"
-                      className="block text-xs font-semibold text-[#526077]"
+                      className="block text-xs font-medium text-slate-600"
                     >
                       Project title
                     </label>
@@ -994,13 +1465,13 @@ export function BriefAnalyzer({
                       value={briefTitle}
                       onChange={(e) => setBriefTitle(e.target.value)}
                       placeholder="e.g. Bakery Website Redesign"
-                      className="mt-1 w-full rounded-[8px] border-2 border-[#101a2c] bg-[#fbfcfe] px-3 py-2 text-sm font-medium text-[#101a2c] focus:border-[#2447f5] focus:outline-none disabled:opacity-65"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#2563eb] focus:bg-white focus:outline-none disabled:opacity-65"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="client-name"
-                      className="block text-xs font-semibold text-[#526077]"
+                      className="block text-xs font-medium text-slate-600"
                     >
                       Client name (optional)
                     </label>
@@ -1012,7 +1483,7 @@ export function BriefAnalyzer({
                       value={clientName}
                       onChange={(e) => setClientName(e.target.value)}
                       placeholder="e.g. Sunrise Bakery"
-                      className="mt-1 w-full rounded-[8px] border-2 border-[#101a2c] bg-[#fbfcfe] px-3 py-2 text-sm font-medium text-[#101a2c] focus:border-[#2447f5] focus:outline-none disabled:opacity-65"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#2563eb] focus:bg-white focus:outline-none disabled:opacity-65"
                     />
                   </div>
                 </div>
@@ -1021,13 +1492,13 @@ export function BriefAnalyzer({
                 <div
                   role="tablist"
                   aria-label="Generated document tabs"
-                  className="mt-4 flex gap-1 overflow-x-auto border-b-2 border-[#101a2c]"
+                  className="mt-4 inline-flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1"
                 >
                   {(
                     [
-                      ['brief', 'Draft brief'],
-                      ['list', 'Checklist'],
-                      ['ask', 'Client questions'],
+                      ['brief', t.tabBrief],
+                      ['list', t.tabChecklist],
+                      ['ask', t.tabQuestions],
                     ] as const
                   ).map(([key, label]) => {
                     const isActive = activeTab === key;
@@ -1038,10 +1509,10 @@ export function BriefAnalyzer({
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => setActiveTab(key)}
-                        className={`relative cursor-pointer whitespace-nowrap rounded-t-[10px] px-4 py-2.5 text-sm font-bold transition-colors ${
+                        className={`relative cursor-pointer whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
                           isActive
-                            ? 'text-[#101a2c]'
-                            : 'text-[#526077] hover:text-[#101a2c]'
+                            ? 'font-semibold text-slate-950'
+                            : 'text-slate-600 hover:text-slate-950'
                         }`}
                       >
                         {isActive && (
@@ -1052,7 +1523,7 @@ export function BriefAnalyzer({
                               stiffness: 420,
                               damping: 32,
                             }}
-                            className="absolute inset-0 -z-0 rounded-t-[10px] border-x-2 border-t-2 border-[#101a2c] bg-[#ffe14d]"
+                            className="absolute inset-0 -z-0 rounded-md bg-white shadow-xs"
                           />
                         )}
                         <span className="relative z-10">{label}</span>
@@ -1072,38 +1543,61 @@ export function BriefAnalyzer({
                       [activeTab]: e.target.value,
                     }))
                   }
-                  className="min-h-[340px] w-full resize-y rounded-b-[10px] border-2 border-t-0 border-[#101a2c] bg-[#fbfcfe] p-4 font-[var(--font-mono)] text-[0.92rem] leading-[1.7] text-[#101a2c] focus:border-[#2447f5] focus:outline-none"
+                  className="mt-3 min-h-[340px] w-full resize-y rounded-lg border border-slate-200 bg-slate-50/60 p-4 font-[var(--font-mono)] text-[0.88rem] leading-[1.7] text-slate-900 focus:border-[#2563eb] focus:bg-white focus:outline-none"
                 />
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-                  <span className="text-sm text-[#526077]">
+                  <span className="text-xs text-slate-500 sm:text-sm">
                     {activeBriefLocked
                       ? 'Approved record — read-only sign-off snapshot.'
                       : 'Every line is editable. Unresolved fields say “To be confirmed”.'}
                   </span>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {!activeBriefLocked && (
-                      <button
-                        type="button"
-                        onClick={handleResetDocs}
-                        className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-white px-3.5 py-2 text-sm font-bold text-[#101a2c] hover:bg-[#ffe14d]"
-                      >
-                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                        <span>Reset</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={translating}
+                          onClick={() => void handleTranslateActiveTab()}
+                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 disabled:opacity-65 sm:text-sm"
+                        >
+                          <Languages className="h-4 w-4 text-[#1d4ed8]" aria-hidden="true" />
+                          <span>
+                            {translating
+                              ? t.translatingBtn
+                              : t.translateDraftBtn}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetDocs}
+                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
+                        >
+                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                          <span>{t.resetBtn}</span>
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"
                       onClick={() => void handleServerExport('markdown')}
-                      className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-white px-3.5 py-2 text-sm font-bold text-[#101a2c] hover:bg-[#ffe14d]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                       <span>Export .md</span>
                     </button>
                     <button
                       type="button"
+                      onClick={() => void handleServerExport('txt')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
+                    >
+                      <FileText className="h-4 w-4" aria-hidden="true" />
+                      <span>Export .txt</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleServerExport('json')}
-                      className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-white px-3.5 py-2 text-sm font-bold text-[#101a2c] hover:bg-[#ffe14d]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
                     >
                       <FileCode2 className="h-4 w-4" aria-hidden="true" />
                       <span>Export .json</span>
@@ -1111,10 +1605,10 @@ export function BriefAnalyzer({
                     <button
                       type="button"
                       onClick={() => void handleCopyDoc()}
-                      className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[#2447f5] px-5 py-2 text-sm font-bold text-white hover:bg-[#1a37c9]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1d4ed8] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1e40af] sm:text-sm"
                     >
                       <Copy className="h-4 w-4" aria-hidden="true" />
-                      <span>Copy</span>
+                      <span>{t.copyBtn}</span>
                     </button>
                   </div>
                 </div>
@@ -1123,6 +1617,21 @@ export function BriefAnalyzer({
           )}
         </AnimatePresence>
       </div>
+      <AutoDemoBar
+        active={demoActive}
+        stepIndex={demoStep}
+        paused={demoPaused}
+        onTogglePause={() => setDemoPaused((p) => !p)}
+        onPrev={() => setDemoStep((s) => Math.max(0, s - 1))}
+        onNext={() =>
+          setDemoStep((s) => Math.min(AUTO_DEMO_STEPS.length - 1, s + 1))
+        }
+        onReplay={startAutoDemo}
+        onStop={() => {
+          setDemoActive(false);
+          setDemoPaused(false);
+        }}
+      />
     </section>
   );
 }

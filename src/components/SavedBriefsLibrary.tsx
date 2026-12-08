@@ -19,6 +19,7 @@ import {
   updateBriefStatusInCloud,
   type SavedBriefRecord,
 } from '../lib/briefService';
+import type { UiStrings } from '../lib/i18n';
 import { Reveal, StaggerGrid, StaggerItem } from './ScrollPrimitives';
 
 interface SavedBriefsLibraryProps {
@@ -26,6 +27,7 @@ interface SavedBriefsLibraryProps {
   authReady: boolean;
   briefs: SavedBriefRecord[];
   activeBriefId: string | null;
+  t: UiStrings;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onLoadBrief: (brief: SavedBriefRecord) => void;
@@ -38,6 +40,7 @@ export function SavedBriefsLibrary({
   authReady,
   briefs,
   activeBriefId,
+  t,
   onSignIn,
   onSignOut,
   onLoadBrief,
@@ -112,40 +115,32 @@ export function SavedBriefsLibrary({
       className="mx-auto max-w-[1180px] scroll-mt-20 px-5 pb-20 sm:px-8"
     >
       <Reveal direction="up">
-        <div
-          className="sticker-card rounded-[16px] bg-white p-5 sm:p-7"
-          style={{ ['--shadow-accent' as string]: '#4cc9f0' }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d4dce8] pb-5">
+        <div className="sticker-card rounded-xl bg-white p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
-              <p className="text-sm font-semibold text-[#2447f5]">
-                04. Cloud workspace &amp; shareable client links
+              <p className="text-sm font-semibold text-[#1d4ed8]">
+                {t.savedKicker}
               </p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#101a2c]">
-                <span
-                  className="heading-mark"
-                  style={{ ['--mark-color' as string]: '#4cc9f0' }}
-                >
-                  Saved briefs library
-                </span>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
+                {t.savedTitle}
               </h2>
             </div>
 
             {authReady && user ? (
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm font-medium text-[#526077]">
+                <span className="text-sm text-slate-600">
                   Signed in as{' '}
-                  <strong className="text-[#101a2c]">
+                  <strong className="font-semibold text-slate-900">
                     {user.displayName || user.email}
                   </strong>
                 </span>
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="sticker-btn inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-white px-3.5 py-2 text-xs font-bold text-[#101a2c] hover:bg-[#ffe14d]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign out</span>
+                  <span>{t.signOut}</span>
                 </button>
               </div>
             ) : (
@@ -153,49 +148,51 @@ export function SavedBriefsLibrary({
                 type="button"
                 disabled={!authReady || signingIn}
                 onClick={handleSignInClick}
-                className="sticker-btn inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#2447f5] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1a37c9] disabled:opacity-60"
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-[#0f172a] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1e293b] disabled:opacity-60"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>{signingIn ? 'Signing in…' : 'Sign in with Google'}</span>
+                <span>{signingIn ? 'Signing in…' : t.signInGoogle}</span>
               </button>
             )}
           </div>
 
           {!authReady ? (
-            <p className="py-10 text-center text-sm text-[#526077]">
+            <p className="py-10 text-center text-sm text-slate-500">
               Connecting to cloud workspace…
             </p>
           ) : !user ? (
             <div className="flex flex-col items-start justify-between gap-4 py-8 sm:flex-row sm:items-center">
               <div className="max-w-xl">
-                <p className="text-base font-bold text-[#101a2c]">
+                <p className="text-base font-semibold text-slate-900">
                   Save briefs across devices and share read-only client links
                 </p>
-                <p className="mt-1 text-sm leading-relaxed text-[#526077]">
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">
                   Sign in with Google to persist your reviewed briefs in Cloud
                   Firestore, track draft → sent → approved sign-off status, and
                   generate instant client-facing review links.
                 </p>
               </div>
               <Cloud
-                className="hidden h-10 w-10 shrink-0 text-[#2447f5] sm:block"
+                className="hidden h-9 w-9 shrink-0 text-slate-400 sm:block"
                 aria-hidden="true"
               />
             </div>
           ) : briefs.length === 0 ? (
             <div className="py-10 text-center">
-              <p className="text-base font-bold text-[#101a2c]">
+              <p className="text-base font-semibold text-slate-900">
                 No saved briefs yet
               </p>
-              <p className="mt-1 text-sm text-[#526077]">
+              <p className="mt-1 text-sm text-slate-600">
                 Analyze a client request above and click{' '}
-                <strong className="text-[#101a2c]">Save to cloud</strong> to
-                store it here.
+                <strong className="font-semibold text-slate-900">
+                  Save to cloud
+                </strong>{' '}
+                to store it here.
               </p>
             </div>
           ) : (
             <StaggerGrid
-              stagger={0.06}
+              stagger={0.05}
               className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2"
             >
               {briefs.map((brief) => {
@@ -210,19 +207,19 @@ export function SavedBriefsLibrary({
                       : 'Draft';
 
                 return (
-                  <StaggerItem key={brief.id} yOffset={18}>
+                  <StaggerItem key={brief.id} yOffset={16}>
                     <motion.article
-                      whileHover={{ y: -2 }}
-                      transition={{ duration: 0.16 }}
-                      className={`flex h-full flex-col justify-between rounded-[14px] border-2 border-[#101a2c] p-5 ${
+                      whileHover={{ y: -1 }}
+                      transition={{ duration: 0.14 }}
+                      className={`flex h-full flex-col justify-between rounded-xl border p-5 transition-colors ${
                         isActive
-                          ? 'bg-[#fffdf0] shadow-[5px_5px_0_#2447f5]'
-                          : 'bg-[#fbfcfe] shadow-[4px_4px_0_#101a2c]'
+                          ? 'border-[#2563eb] bg-[#f8faff]'
+                          : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
                       }`}
                     >
                       <div>
-                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-[#526077]">
-                          <span className="font-bold text-[#101a2c] tabular-nums">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
+                          <span className="font-semibold text-slate-800 tabular-nums">
                             {brief.score}% ready · {statusText}
                           </span>
                           {brief.clientName && (
@@ -230,33 +227,33 @@ export function SavedBriefsLibrary({
                           )}
                         </div>
 
-                        <h3 className="mt-2 text-lg font-bold leading-snug text-[#101a2c]">
+                        <h3 className="mt-2 text-[1.05rem] font-semibold leading-snug text-slate-950">
                           {brief.title}
                         </h3>
 
-                        <p className="mt-1.5 line-clamp-2 font-[var(--font-serif)] text-sm text-[#526077]">
+                        <p className="mt-1.5 line-clamp-2 font-[var(--font-serif)] text-sm text-slate-600">
                           “{brief.originalText}”
                         </p>
 
                         <div className="mt-3 flex flex-wrap gap-3 text-xs font-medium tabular-nums">
-                          <span className="text-[#14532d]">
+                          <span className="text-emerald-700">
                             {brief.confirmedCount} confirmed
                           </span>
-                          <span className="text-[#713f12]">
+                          <span className="text-amber-700">
                             {brief.unclearCount} unclear
                           </span>
-                          <span className="text-[#991b1b]">
+                          <span className="text-rose-700">
                             {brief.missingCount} missing
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#d4dce8] pt-3.5">
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3.5">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => onLoadBrief(brief)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-[#101a2c] bg-[#ffe14d] px-3 py-1.5 text-xs font-bold text-[#101a2c] hover:bg-[#ffd619]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1e293b]"
                         >
                           <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{isActive ? 'Loaded' : 'Open'}</span>
@@ -266,7 +263,7 @@ export function SavedBriefsLibrary({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleShare(brief)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-[#101a2c] bg-white px-3 py-1.5 text-xs font-bold text-[#101a2c] hover:bg-[#4cc9f0]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50"
                         >
                           <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Share link</span>
@@ -277,7 +274,7 @@ export function SavedBriefsLibrary({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleAdvanceStatus(brief, 'sent')}
-                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[#101a2c] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101a2c] hover:bg-[#f2f4f8]"
+                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Send className="h-3 w-3" aria-hidden="true" />
                             <span>Mark sent</span>
@@ -291,7 +288,7 @@ export function SavedBriefsLibrary({
                             onClick={() =>
                               handleAdvanceStatus(brief, 'approved')
                             }
-                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[#101a2c] bg-[#e9fbee] px-2.5 py-1.5 text-xs font-semibold text-[#14532d] hover:bg-[#7be8a4]"
+                            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                           >
                             <CheckCircle2
                               className="h-3 w-3"
@@ -300,7 +297,7 @@ export function SavedBriefsLibrary({
                             <span>Approve &amp; lock</span>
                           </button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#14532d]">
+                          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-emerald-700">
                             <Lock className="h-3 w-3" aria-hidden="true" />
                             <span>Signed off</span>
                           </span>
@@ -311,7 +308,7 @@ export function SavedBriefsLibrary({
                           disabled={isBusy}
                           onClick={() => handleDelete(brief)}
                           aria-label={`Delete ${brief.title}`}
-                          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#d4dce8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#991b1b] hover:border-[#991b1b] hover:bg-[#ffe6e6]"
+                          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-300 hover:bg-rose-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -324,7 +321,7 @@ export function SavedBriefsLibrary({
           )}
 
           {user && briefs.length > 0 && (
-            <p className="mt-4 flex items-center gap-1.5 text-xs text-[#526077]">
+            <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-500">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 Share links open a read-only client snapshot without exposing
